@@ -11,6 +11,8 @@ class SessionRepository(
     fun observeOpen(): Flow<List<ResetSession>> =
         dao.observeOpen().map { sessions -> sessions.map { it.toDomain() } }
 
+    suspend fun open(): List<ResetSession> = dao.open().map { it.toDomain() }
+
     suspend fun byId(sessionId: String): ResetSession? =
         dao.byId(sessionId)?.toDomain()
 

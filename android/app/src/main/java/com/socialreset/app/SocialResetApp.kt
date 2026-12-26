@@ -1,12 +1,12 @@
 package com.socialreset.app
 
 import android.app.Application
-import com.socialreset.app.behavior.FeatureExtractor
-import com.socialreset.app.behavior.InterventionPolicy
-import com.socialreset.app.behavior.RuleBasedClassifier
+import android.os.Build
+import com.socialreset.app.core.logging.Log
+import com.socialreset.app.core.result.Outcome
 import com.socialreset.app.core.time.SystemTimeSource
 import com.socialreset.app.crypto.DeviceIdentityManager
-import com.socialreset.app.debug.DebugRuleSeeder
+import com.socialreset.app.crypto.KeyAgreementService
 import com.socialreset.app.data.db.AppDatabase
 import com.socialreset.app.data.repository.BehaviorRepositoryImpl
 import com.socialreset.app.data.repository.PeerRepository
@@ -14,19 +14,42 @@ import com.socialreset.app.data.repository.RuleRepositoryImpl
 import com.socialreset.app.data.repository.SessionRepository
 import com.socialreset.app.enforcement.AccessibilityEnforcementService
 import com.socialreset.app.enforcement.EnforcementController
-import com.socialreset.app.enforcement.UnlockWindowManager
+import com.socialreset.app.focus.FocusManager
+import com.socialreset.app.insights.InsightsRepository
+import com.socialreset.app.keeper.CheckInController
+import com.socialreset.app.keeper.KeeperRepository
+import com.socialreset.app.keeper.KeeperRepositoryImpl
+import com.socialreset.app.keeper.LocalKeeper
+import com.socialreset.app.keeper.RemoteKeeper
+import com.socialreset.app.keeper.TalkController
 import com.socialreset.app.network.ApiClient
+import com.socialreset.app.network.RelayAuth
+import com.socialreset.app.network.RelayConnection
 import com.socialreset.app.network.WebSocketClient
+import com.socialreset.app.notifications.AlertAlarm
 import com.socialreset.app.notifications.AppNotifier
+import com.socialreset.app.notifications.SessionAlerts
 import com.socialreset.app.pairing.PairingCoordinator
+import com.socialreset.app.passes.PassManager
+import com.socialreset.app.people.ProgressSharing
 import com.socialreset.app.platform.PackageCatalog
 import com.socialreset.app.platform.PermissionChecker
+import com.socialreset.app.rules.RuleRepository
 import com.socialreset.app.social.ResetCoordinator
+import com.socialreset.app.usage.AndroidUsageEventSource
+import com.socialreset.app.usage.UsageRepository
+import com.socialreset.app.usage.UsageRepositoryImpl
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import java.time.LocalDate
 
 class SocialResetApp : Application() {
     lateinit var container: AppContainer
@@ -35,58 +58,181 @@ class SocialResetApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        AccessibilityEnforcementService.controller = container.enforcementController
-        container.appScope.launch {
-            container.ruleRepository.warmUp()
-        }
+        AccessibilityEnforcementService.container.value = container
+        container.start()
     }
 }
 
 class AppContainer(app: Application) {
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val timeSource = SystemTimeSource()
+    /** Lives as long as the process. A failure in one job is logged and stops only that job. */
+    val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, error -> Log.e("Background work failed", error) }
+    )
+    val timeSource = SystemTimeSource(app)
     val database = AppDatabase.build(app)
     val identity = DeviceIdentityManager(app)
-    val httpClient = OkHttpClient()
+    private val httpClient = OkHttpClient()
 
-    val ruleRepository = RuleRepositoryImpl(database.blockedAppDao(), appScope)
-    val behaviorRepository = BehaviorRepositoryImpl(database.behaviorEventDao())
-    val peerRepository = PeerRepository(database.trustedPeerDao())
-    val sessionRepository = SessionRepository(database.resetSessionDao())
-    val unlockWindowManager = UnlockWindowManager(database.unlockDao(), timeSource)
+    val packageCatalog = PackageCatalog(app)
+    val permissionChecker = PermissionChecker(app)
+    val notifier = AppNotifier(app)
+
+    val ruleRepository: RuleRepository = RuleRepositoryImpl(database.ruleDao(), appScope)
+    private val usage = UsageRepositoryImpl(AndroidUsageEventSource(app), database.journalDao(), timeSource)
+    val usageRepository: UsageRepository = usage
+    val passManager = PassManager(database.passDao(), timeSource)
+    val focusManager = FocusManager(database.focusDao(), timeSource)
+    private val behaviorRepository = BehaviorRepositoryImpl(database.behaviorEventDao())
 
     val enforcementController = EnforcementController(
         rules = ruleRepository,
-        unlockWindows = unlockWindowManager,
-        behaviorRepository = behaviorRepository,
-        classifier = RuleBasedClassifier(),
-        interventionPolicy = InterventionPolicy(),
+        passes = passManager,
+        focus = focusManager,
+        usage = usageRepository,
+        behavior = behaviorRepository,
         timeSource = timeSource,
-        featureExtractor = FeatureExtractor(),
+        neverBlockable = packageCatalog::neverBlockable,
+    )
+    val insightsRepository = InsightsRepository(
+        usage = usageRepository,
+        journal = database.journalDao(),
+        focus = database.focusDao(),
+        passes = passManager,
+        timeSource = timeSource,
+        ignoredPackages = packageCatalog::notScreenTime,
     )
 
-    val apiClient = ApiClient(BuildConfig.RELAY_BASE_URL, httpClient)
-    val webSocketClient = WebSocketClient(BuildConfig.RELAY_WS_URL, httpClient)
-    val permissionChecker = PermissionChecker(app)
-    val packageCatalog = PackageCatalog(app)
-    val notifier = AppNotifier(app)
-    val debugRuleSeeder = DebugRuleSeeder(ruleRepository)
+    private val apiClient = ApiClient(BuildConfig.RELAY_BASE_URL, httpClient)
+    private val relayAuth = RelayAuth(timeSource) {
+        apiClient.registerDevice(
+            deviceId = identity.deviceId,
+            // The Keeper may need the relay before the user has picked a name.
+            displayName = identity.displayName.ifBlank { Build.MODEL }.take(64),
+            signingPublicKey = identity.publicKey(),
+        )
+    }
+    val peerRepository = PeerRepository(database.trustedPeerDao())
+    val sessionRepository = SessionRepository(database.resetSessionDao())
     val pairingCoordinator = PairingCoordinator(
         identity = identity,
-        keyAgreement = com.socialreset.app.crypto.KeyAgreementService(),
+        keyAgreement = KeyAgreementService(),
         apiClient = apiClient,
+        auth = relayAuth,
         peerRepository = peerRepository,
     )
     val resetCoordinator = ResetCoordinator(
         localDeviceId = { identity.deviceId },
         signer = identity,
-        accessTokenProvider = { pairingCoordinator.currentAccessToken },
+        auth = relayAuth,
         relayApi = apiClient,
-        webSocketClient = webSocketClient,
         peerRepository = peerRepository,
         sessionRepository = sessionRepository,
-        unlockWindowManager = unlockWindowManager,
+        passManager = passManager,
         timeSource = timeSource,
-        appScope = appScope,
+        listener = notifier,
     )
+    val progressSharing = ProgressSharing(
+        localDeviceId = { identity.deviceId },
+        signer = identity,
+        api = apiClient,
+        auth = relayAuth,
+        peerRepository = peerRepository,
+        dao = database.peerProgressDao(),
+        settings = database.keeperDao(),
+        insights = insightsRepository,
+        timeSource = timeSource,
+        scope = appScope,
+    )
+
+    /** Runs by itself while there is an active peer; [RelayConnection.start] retries at once. */
+    val relayConnection = RelayConnection(
+        client = WebSocketClient(BuildConfig.RELAY_WS_URL, httpClient),
+        auth = relayAuth,
+        deviceId = { identity.deviceId },
+        scope = appScope,
+        onEvent = { event ->
+            val result = resetCoordinator.handleInbound(event)
+            if (result is Outcome.Rejected) Log.w("Dropped ${event.type}: ${result.reason}")
+        },
+        onConnected = { appScope.launch { progressSharing.sync() } },
+    )
+
+    val keeperRepository: KeeperRepository = KeeperRepositoryImpl(database.keeperDao(), timeSource)
+    private val localKeeper = LocalKeeper()
+    private val remoteKeeper = RemoteKeeper(apiClient, relayAuth)
+    val checkInController = CheckInController(
+        keeper = keeperRepository,
+        local = localKeeper,
+        remote = remoteKeeper,
+        passes = passManager,
+        journal = database.journalDao(),
+        store = database.keeperDao(),
+        behavior = behaviorRepository,
+        timeSource = timeSource,
+        scope = appScope,
+    )
+    val talkController = TalkController(
+        keeper = keeperRepository,
+        local = localKeeper,
+        remote = remoteKeeper,
+        store = database.keeperDao(),
+        timeSource = timeSource,
+        scope = appScope,
+    )
+
+    private val alarm = AlertAlarm(app)
+    private val sessionAlerts =
+        SessionAlerts(focusManager, passManager, database.keeperDao(), timeSource, notifier, alarm::wakeIn)
+
+    private var aliveOn: LocalDate? = null
+
+    /** Restores what was running before the process went away. */
+    fun start() {
+        appScope.launch {
+            focusManager.load()
+            passManager.prune()
+            behaviorRepository.pruneOlderThan(timeSource.wallClockSeconds() - 2 * 24 * 3600L)
+            sessionAlerts.run()
+        }
+        appScope.launch { usage.save() }
+        appScope.launch { expireSessions() }
+        appScope.launch {
+            peerRepository.observeAll().map { peers -> peers.any { it.isActive } }.distinctUntilChanged()
+                .collectLatest { if (it) relayConnection.start() else relayConnection.stop() }
+        }
+    }
+
+    /** Ends the trust everywhere: locally at once, on the relay and on the peer's phone when reachable. */
+    suspend fun revokePeer(peerDeviceId: String) {
+        resetCoordinator.revokePeer(peerDeviceId)
+        progressSharing.forgetPeer(peerDeviceId)
+    }
+
+    internal suspend fun checkAlerts() = alarm.wakeIn(sessionAlerts.check())
+
+    /** Called on every foreground change; does something once per day. */
+    internal fun onEnforcementAlive() {
+        val today = LocalDate.now()
+        if (aliveOn == today) return
+        aliveOn = today
+        appScope.launch {
+            insightsRepository.recordProtectionOn()
+            usage.save()
+        }
+    }
+
+    internal fun onEnforcementOff() {
+        aliveOn = null
+        notifier.showProtectionDisabled()
+        appScope.launch { insightsRepository.recordProtectionOff() }
+    }
+
+    private suspend fun expireSessions() {
+        sessionRepository.observeOpen().collectLatest { open ->
+            val next = open.minOfOrNull { it.expiresAt } ?: return@collectLatest
+            delay((next - timeSource.wallClockSeconds()).coerceAtLeast(0) * 1000 + 500)
+            resetCoordinator.expireStale()
+        }
+    }
 }

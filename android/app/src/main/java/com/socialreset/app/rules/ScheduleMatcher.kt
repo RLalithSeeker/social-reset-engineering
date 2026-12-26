@@ -1,36 +1,43 @@
 package com.socialreset.app.rules
 
-import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Evaluates schedules against the current local clock.
- *
- * Called on every enforcement event rather than driven by alarms: exact alarms need
- * special access on Android 12+, and a missed alarm would silently disable a block. An
- * alarm may still be used to refresh UI at a boundary, but it is never the source of
- * truth.
+ * Turns a [Schedule] into real instants. Each day's window is built from its local start and
+ * end, so a window on a DST day is as long as the wall clock says and nothing is off by an hour.
  */
-class ScheduleMatcher(private val zoneId: () -> ZoneId = { ZoneId.systemDefault() }) {
+class ScheduleMatcher(private val zone: () -> ZoneId = { ZoneId.systemDefault() }) {
 
-    fun isActive(rule: ScheduleRule, atEpochSeconds: Long): Boolean {
-        if (!rule.enabled) return false
-        val local = Instant.ofEpochSecond(atEpochSeconds).atZone(zoneId())
-        val minuteOfDay = local.hour * 60 + local.minute
-        val today = local.dayOfWeek.value
-
-        return if (!rule.wrapsMidnight) {
-            today in rule.daysOfWeek && minuteOfDay >= rule.startMinuteOfDay && minuteOfDay < rule.endMinuteOfDay
-        } else {
-            // Wrapping window: the tail after midnight belongs to the previous day's rule.
-            val yesterday = DayOfWeek.of(today).minus(1).value
-            (today in rule.daysOfWeek && minuteOfDay >= rule.startMinuteOfDay) ||
-                (yesterday in rule.daysOfWeek && minuteOfDay < rule.endMinuteOfDay)
-        }
+    /** End of the window that contains [atEpochSeconds], or null when the schedule is not active. */
+    fun activeUntil(rule: Schedule, atEpochSeconds: Long): Long? {
+        val today = localDate(atEpochSeconds)
+        return listOf(today, today.minusDays(1))
+            .filter { it.dayOfWeek.value in rule.days }
+            .map { rule.window(it) }
+            .filter { atEpochSeconds in it }
+            .maxOfOrNull { it.last + 1 }
     }
 
-    /** A rule set with no schedules means always active. */
-    fun isAnyActive(rules: List<ScheduleRule>, atEpochSeconds: Long): Boolean =
-        rules.isEmpty() || rules.any { isActive(it, atEpochSeconds) }
+    /** Next start strictly after [atEpochSeconds], or null when the schedule has no days. */
+    fun nextStart(rule: Schedule, atEpochSeconds: Long): Long? {
+        val today = localDate(atEpochSeconds)
+        return (0L..7L).asSequence()
+            .map { today.plusDays(it) }
+            .filter { it.dayOfWeek.value in rule.days }
+            .map { rule.window(it).first }
+            .firstOrNull { it > atEpochSeconds }
+    }
+
+    private fun localDate(epochSeconds: Long): LocalDate =
+        Instant.ofEpochSecond(epochSeconds).atZone(zone()).toLocalDate()
+
+    private fun Schedule.window(day: LocalDate): LongRange {
+        val endDay = if (endMinuteOfDay < startMinuteOfDay) day.plusDays(1) else day
+        return day.at(startMinuteOfDay) until endDay.at(endMinuteOfDay)
+    }
+
+    private fun LocalDate.at(minuteOfDay: Int): Long =
+        atTime(minuteOfDay / 60, minuteOfDay % 60).atZone(zone()).toEpochSecond()
 }

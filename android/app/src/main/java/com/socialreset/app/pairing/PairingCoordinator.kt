@@ -6,6 +6,7 @@ import com.socialreset.app.crypto.FingerprintFormatter
 import com.socialreset.app.crypto.KeyAgreementService
 import com.socialreset.app.data.repository.PeerRepository
 import com.socialreset.app.network.ApiClient
+import com.socialreset.app.network.RelayAuth
 import com.socialreset.app.social.PeerStatus
 import com.socialreset.app.social.TrustedPeer
 import java.time.Instant
@@ -14,6 +15,7 @@ class PairingCoordinator(
     private val identity: DeviceIdentityManager,
     private val keyAgreement: KeyAgreementService,
     private val apiClient: ApiClient,
+    private val auth: RelayAuth,
     private val peerRepository: PeerRepository,
     private val now: () -> Long = { Instant.now().epochSecond },
 ) {
@@ -21,7 +23,10 @@ class PairingCoordinator(
         val sessionId: String,
         val code: String,
         val expiresAtEpochSeconds: Long,
-    )
+    ) {
+        /** One string for a QR code or a message: carries both the session and the code. */
+        val invite: String get() = PairingInvite(sessionId, code).toUri()
+    }
 
     data class PendingPeer(
         val sessionId: String,
@@ -31,36 +36,30 @@ class PairingCoordinator(
         val fingerprint: String,
     )
 
-    private var accessToken: String? = null
     private var createdEphemeral: KeyAgreementService.Ephemeral? = null
-    private var joinedEphemeral: KeyAgreementService.Ephemeral? = null
-    private var joinedCode: String? = null
     private var pendingPeer: PendingPeer? = null
 
     val localDeviceId: String get() = identity.deviceId
     val ownFingerprint: String get() = identity.ownFingerprint()
-    val isRegistered: Boolean get() = accessToken != null
-    val currentAccessToken: String? get() = accessToken
 
+    /** The name peers see. Blank until the user picked one. */
+    val displayName: String get() = identity.displayName
+
+    /** True once the user has picked a name; signing in to the relay happens on demand. */
+    val isRegistered: Boolean get() = identity.displayName.isNotBlank()
+
+    /** Sets the name peers see and signs this phone in to the relay. */
     suspend fun register(displayName: String): String {
-        identity.displayName = displayName
-        val registration = apiClient.registerDevice(
-            deviceId = identity.deviceId,
-            displayName = displayName,
-            signingPublicKey = identity.publicKey(),
-        )
-        accessToken = registration.accessToken
-        return registration.deviceId
+        identity.displayName = displayName.trim()
+        auth.invalidate()
+        auth.token()
+        return identity.deviceId
     }
 
     suspend fun createPairing(): CreatedPairing {
-        val token = requireToken()
         val ephemeral = keyAgreement.newEphemeral()
         createdEphemeral = ephemeral
-        val session = apiClient.createPairingSession(
-            bearerToken = token,
-            creatorEphemeralPublicKey = ephemeral.publicKeyB64,
-        )
+        val session = auth.call { apiClient.createPairingSession(it, creatorEphemeralPublicKey = ephemeral.publicKeyB64) }
         return CreatedPairing(
             sessionId = session.sessionId,
             code = session.code,
@@ -68,37 +67,44 @@ class PairingCoordinator(
         )
     }
 
+    /** The peer still has to be confirmed by comparing fingerprints. */
+    suspend fun joinPairing(invite: PairingInvite): PendingPeer = joinPairing(invite.sessionId, invite.code)
+
     suspend fun joinPairing(sessionId: String, code: String): PendingPeer {
-        val token = requireToken()
         val ephemeral = keyAgreement.newEphemeral()
-        joinedEphemeral = ephemeral
-        joinedCode = code
-        val response = apiClient.joinPairingSession(
-            bearerToken = token,
-            pairingSessionId = sessionId.trim(),
-            code = code.trim(),
-            deviceId = identity.deviceId,
-            signingPublicKey = identity.publicKey(),
-            ephemeralPublicKey = ephemeral.publicKeyB64,
-        )
+        val response = auth.call { token ->
+            apiClient.joinPairingSession(
+                bearerToken = token,
+                pairingSessionId = sessionId.trim(),
+                code = code.trim(),
+                deviceId = identity.deviceId,
+                signingPublicKey = identity.publicKey(),
+                ephemeralPublicKey = ephemeral.publicKeyB64,
+            )
+        }
         return buildPendingPeer(
             sessionId = response.sessionId,
-            code = code,
+            code = code.trim(),
             ephemeral = ephemeral,
             response = response,
         ).also { pendingPeer = it }
     }
 
+    /** The relay answers 409 until the other phone has joined, 410 once the invite has expired. */
     suspend fun completeCreatedPairing(sessionId: String, code: String): PendingPeer {
-        val token = requireToken()
         val ephemeral = createdEphemeral ?: error("Create a pairing on this device first.")
-        val response = apiClient.completePairingSession(token, sessionId.trim())
+        val response = auth.call { apiClient.completePairingSession(it, sessionId.trim()) }
         return buildPendingPeer(
             sessionId = response.sessionId,
             code = code.trim(),
             ephemeral = ephemeral,
             response = response,
         ).also { pendingPeer = it }
+    }
+
+    /** Forgets a peer whose fingerprint did not match. */
+    fun rejectPendingPeer() {
+        pendingPeer = null
     }
 
     suspend fun confirmPendingPeer(): TrustedPeer {
@@ -112,7 +118,8 @@ class PairingCoordinator(
             status = PeerStatus.ACTIVE,
             protocolVersion = Protocol.VERSION,
         )
-        peerRepository.upsertPinned(peer)
+        pendingPeer = null
+        check(peerRepository.upsertPinned(peer)) { "This device id was paired before with a different key." }
         return peer
     }
 
@@ -123,6 +130,7 @@ class PairingCoordinator(
         response: ApiClient.PairingStatus,
     ): PendingPeer {
         val peerDeviceId = response.peerDeviceId ?: error("Relay did not return peer device id.")
+        check(peerDeviceId != identity.deviceId) { "This invite was made on this phone." }
         val peerSigningKey = response.peerSigningPublicKey ?: error("Relay did not return peer signing key.")
         val peerEphemeralKey = response.peerEphemeralPublicKey ?: error("Relay did not return peer ephemeral key.")
         val sessionKey = ephemeral.deriveSessionKey(
@@ -144,7 +152,4 @@ class PairingCoordinator(
             ),
         )
     }
-
-    private fun requireToken(): String =
-        accessToken ?: error("Register this device with the relay first.")
 }

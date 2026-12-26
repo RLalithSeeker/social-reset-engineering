@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.Flow
  * [observe] is what keeps it fresh.
  */
 interface RuleRepository {
-    fun observe(): Flow<List<BlockedApp>>
-    fun snapshot(): List<BlockedApp>
-    suspend fun upsert(app: BlockedApp)
-    suspend fun remove(packageName: String)
+    fun observe(): Flow<List<Rule>>
+    fun snapshot(): List<Rule>
+    suspend fun upsert(rule: Rule)
+    suspend fun remove(id: String)
 }

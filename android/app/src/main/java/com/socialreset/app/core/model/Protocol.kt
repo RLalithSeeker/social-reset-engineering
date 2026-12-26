@@ -10,6 +10,9 @@ object Protocol {
     /** Accepted wall-clock skew when validating remote timestamps. */
     const val CLOCK_SKEW_SECONDS = 60L
 
+    /** A reset request nobody answered in this time is dead; also the oldest event we accept. */
+    const val RESET_REQUEST_TTL_SECONDS = 30 * 60L
+
     /** Relay hard limit; envelopes larger than this are rejected before they are sent. */
     const val MAX_EVENT_BYTES = 8 * 1024
 }
@@ -32,16 +35,4 @@ enum class ResetType {
 
     /** Experimental telecom path. Disabled by default; may return UNVERIFIED. */
     CALL_ATTEMPT,
-}
-
-/** Escalation level chosen by the intervention policy, never by the AI directly. */
-enum class InterventionLevel {
-    /** Reminder only; the app opens. */
-    LIGHT,
-
-    /** Delay + confirmation before the app opens. */
-    FRICTION,
-
-    /** Hard block until a trusted peer completes a reset session. */
-    SOCIAL_RESET,
 }
