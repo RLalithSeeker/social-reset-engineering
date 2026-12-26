@@ -5,7 +5,7 @@ from httpx import AsyncClient
 
 from app.db import get_engine
 from app.models import PairingSession
-from tests.conftest import auth_headers, register_device
+from tests.conftest import auth_headers, new_key, register_device, registration
 from sqlmodel import Session, select
 
 
@@ -36,8 +36,9 @@ async def test_create_pairing_returns_code(client: AsyncClient) -> None:
 
 
 async def test_valid_join_returns_200(client: AsyncClient) -> None:
-    device_a, token_a = await register_device(client, key="creator-key")
-    device_b, token_b = await register_device(client, key="peer-key")
+    creator_key = new_key()
+    device_a, token_a = await register_device(client, key=creator_key)
+    device_b, token_b = await register_device(client)
     pairing_id, code = await _create_pairing(client, token_a)
 
     resp = await client.post(
@@ -56,7 +57,7 @@ async def test_valid_join_returns_200(client: AsyncClient) -> None:
     body = resp.json()
     assert body["sessionId"] == pairing_id
     assert body["peerDeviceId"] == device_a
-    assert body["peerSigningPublicKey"] == "creator-key"
+    assert body["peerSigningPublicKey"] == registration(device_a, creator_key)["signingPublicKey"]
     assert body["peerEphemeralPublicKey"] == "creator-ephemeral"
 
 
@@ -137,7 +138,7 @@ async def test_wrong_code_returns_403(client: AsyncClient) -> None:
 
 
 async def test_complete_pairing(client: AsyncClient) -> None:
-    device_a, token_a = await register_device(client, key="creator-key")
+    device_a, token_a = await register_device(client)
     device_b, token_b = await register_device(client)
     pairing_id, code = await _create_pairing(client, token_a)
 

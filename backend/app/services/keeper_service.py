@@ -60,6 +60,10 @@ class _InvalidOutput(Exception):
     pass
 
 
+class _OutOfQuota(Exception):
+    pass
+
+
 class _ModelOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -254,6 +258,8 @@ async def _ask_provider(client: httpx.AsyncClient, key: str, model: str, message
     )
     if response.status_code == 400 and "json_validate_failed" in response.text:
         raise _InvalidOutput
+    if response.status_code == 429:
+        raise _OutOfQuota
     if response.status_code != 200:
         raise KeeperUnavailable(f"provider status {response.status_code}")
     try:
@@ -274,9 +280,15 @@ async def keeper_reply(client: httpx.AsyncClient, req: KeeperReplyRequest) -> Ke
     try:
         # One deadline over both attempts: the phone is waiting on a chat bubble.
         async with asyncio.timeout(settings.keeper_timeout_seconds):
+            model = settings.keeper_model
             for _ in range(2):
                 try:
-                    return finish(req, await _ask_provider(client, key, settings.keeper_model, messages))
+                    return finish(req, await _ask_provider(client, key, model, messages))
+                except _OutOfQuota:
+                    if not settings.keeper_fallback_model or model == settings.keeper_fallback_model:
+                        raise KeeperUnavailable("provider quota") from None
+                    logger.warning("keeper_fallback_model")
+                    model = settings.keeper_fallback_model
                 except _InvalidOutput:
                     logger.warning("keeper_invalid_output mode=%s", req.mode)
     except TimeoutError:

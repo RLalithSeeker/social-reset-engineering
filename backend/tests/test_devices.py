@@ -1,35 +1,56 @@
+import time
 import uuid
 
+import pytest
 from httpx import AsyncClient
 
-from tests.conftest import register_device
+from tests.conftest import new_key, register_device, registration
+
+URL = "/v1/devices/register"
 
 
 async def test_register_new_device_returns_token(client: AsyncClient) -> None:
-    device_id, token = await register_device(client)
-    assert token
+    _, token = await register_device(client)
     assert len(token) > 20
 
 
 async def test_register_same_device_same_key_is_ok(client: AsyncClient) -> None:
-    device_id = f"dev-{uuid.uuid4()}"
-    key = "same-key"
+    device_id, key = f"dev-{uuid.uuid4()}", new_key()
     _, token1 = await register_device(client, device_id, key)
     _, token2 = await register_device(client, device_id, key)
-    assert token1
-    assert token2
+    assert token1 and token2
 
 
 async def test_register_same_device_different_key_conflicts(client: AsyncClient) -> None:
     device_id = f"dev-{uuid.uuid4()}"
-    await register_device(client, device_id, "key-A")
-    resp = await client.post(
-        "/v1/devices/register",
-        json={
-            "deviceId": device_id,
-            "protocolVersion": 1,
-            "displayName": "test-device",
-            "signingPublicKey": "key-B",
-        },
-    )
+    await register_device(client, device_id)
+    resp = await client.post(URL, json=registration(device_id, new_key()))
     assert resp.status_code == 409
+
+
+async def test_knowing_the_public_key_is_not_enough(client: AsyncClient) -> None:
+    device_id, key = f"dev-{uuid.uuid4()}", new_key()
+    await register_device(client, device_id, key)
+    stolen = registration(device_id, key)
+    stolen["signature"] = registration(device_id, new_key())["signature"]
+    for _ in range(5):
+        assert (await client.post(URL, json=stolen)).status_code == 403
+    # and the stranger's attempts did not lock the owner out
+    await register_device(client, device_id, key)
+
+
+@pytest.mark.parametrize("change", [
+    {"deviceId": "dev-other"},
+    {"signature": "!!not base64!!"},
+    {"signature": "AAAA"},
+    {"signingPublicKey": "AAAA"},
+    {"signingPublicKey": "\u00e9\u00e9"},
+])
+async def test_tampered_registration_is_refused(client: AsyncClient, change: dict) -> None:
+    assert (await client.post(URL, json=registration("dev-1", new_key()) | change)).status_code == 403
+
+
+@pytest.mark.parametrize("offset", [-3600, 3600])
+async def test_old_or_future_proof_is_refused(client: AsyncClient, offset: int) -> None:
+    body = registration("dev-1", new_key(), int(time.time()) + offset)
+    assert (await client.post(URL, json=body)).status_code == 403

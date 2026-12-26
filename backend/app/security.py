@@ -1,8 +1,15 @@
+import base64
+import binascii
+import json
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
 import jwt
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.hashes import SHA256
+from cryptography.hazmat.primitives.serialization import load_der_public_key
 from fastapi import HTTPException, Request
 from sqlmodel import Session, select
 
@@ -52,6 +59,41 @@ def require_device(request: Request):
         raise HTTPException(status_code=404, detail="device not registered")
     request.state.device = device
     return device
+
+
+# ---------------- Proof of key ownership ----------------
+
+REGISTER_MAX_SKEW_SECONDS = 600
+
+
+def _b64url(value: str) -> bytes:
+    return base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
+
+
+def registration_message(device_id: str, public_key: str, timestamp: int) -> bytes:
+    """The phone's CanonicalJson of the same fields: sorted keys, no spaces, raw UTF-8."""
+    fields = {
+        "kind": "REGISTER",
+        "v": 1,
+        "deviceId": device_id,
+        "signingPublicKey": public_key,
+        "timestamp": timestamp,
+    }
+    return json.dumps(fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def owns_key(device_id: str, public_key: str, timestamp: int, signature: str) -> bool:
+    """True if the caller holds the private half of public_key. A device id and its public key are not secret."""
+    if abs(time.time() - timestamp) > REGISTER_MAX_SKEW_SECONDS:
+        return False
+    try:
+        key = load_der_public_key(_b64url(public_key))
+        if not isinstance(key, ec.EllipticCurvePublicKey):
+            return False
+        key.verify(_b64url(signature), registration_message(device_id, public_key, timestamp), ec.ECDSA(SHA256()))
+    except (ValueError, binascii.Error, InvalidSignature, UnsupportedAlgorithm):
+        return False
+    return True
 
 
 # ---------------- Rate limiter ----------------

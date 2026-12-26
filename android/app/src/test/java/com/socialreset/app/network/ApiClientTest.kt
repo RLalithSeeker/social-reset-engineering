@@ -1,5 +1,7 @@
 package com.socialreset.app.network
 
+import com.socialreset.app.crypto.CanonicalJson
+import com.socialreset.app.crypto.SignatureService
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -35,11 +37,23 @@ class ApiClientTest {
                 )
         )
 
-        val result = client.registerDevice("dev-1", "Phone", "pub")
+        val result = client.registerDevice(
+            deviceId = "dev-1",
+            displayName = "Phone",
+            signer = object : SignatureService {
+                override fun sign(signedFields: Map<String, Any?>) = CanonicalJson.encode(signedFields).hashCode().toString()
+                override fun publicKey() = "pub"
+            },
+            timestampSeconds = 1_770_000_000,
+        )
+        // The relay rebuilds these exact bytes in security.registration_message.
+        val proof = """{"deviceId":"dev-1","kind":"REGISTER","signingPublicKey":"pub","timestamp":1770000000,"v":1}"""
         val request = server.takeRequest()
 
         assertEquals("/v1/devices/register", request.path)
-        assertTrue(request.body.readUtf8().contains(""""protocolVersion":1"""))
+        val sent = request.body.readUtf8()
+        assertTrue(sent.contains(""""protocolVersion":1"""))
+        assertTrue(sent.contains(""""signature":"${proof.hashCode()}""""))
         assertEquals("token", result.accessToken)
     }
 

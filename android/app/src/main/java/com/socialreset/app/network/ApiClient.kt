@@ -3,6 +3,7 @@ package com.socialreset.app.network
 import com.socialreset.app.core.model.Protocol
 import com.socialreset.app.core.model.ResetType
 import com.socialreset.app.crypto.CanonicalJson
+import com.socialreset.app.crypto.SignatureService
 import com.socialreset.app.keeper.Intent
 import com.socialreset.app.keeper.KeeperReply
 import kotlinx.coroutines.Dispatchers
@@ -103,8 +104,18 @@ class ApiClient(
     suspend fun registerDevice(
         deviceId: String,
         displayName: String,
-        signingPublicKey: String,
+        signer: SignatureService,
+        timestampSeconds: Long,
     ): DeviceRegistration = retryPolicy.run {
+        val publicKey = signer.publicKey()
+        // Proves this phone holds the private key; the id and public key alone are not secret.
+        val proof = mapOf(
+            "kind" to "REGISTER",
+            "v" to Protocol.VERSION,
+            "deviceId" to deviceId,
+            "signingPublicKey" to publicKey,
+            "timestamp" to timestampSeconds,
+        )
         val obj = postJson(
             path = "/v1/devices/register",
             bearerToken = null,
@@ -112,7 +123,9 @@ class ApiClient(
                 "deviceId" to deviceId,
                 "protocolVersion" to Protocol.VERSION,
                 "displayName" to displayName,
-                "signingPublicKey" to signingPublicKey,
+                "signingPublicKey" to publicKey,
+                "timestamp" to timestampSeconds,
+                "signature" to signer.sign(proof),
             )
         )
         DeviceRegistration(

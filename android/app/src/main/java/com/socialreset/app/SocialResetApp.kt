@@ -109,7 +109,8 @@ class AppContainer(app: Application) {
             deviceId = identity.deviceId,
             // The Keeper may need the relay before the user has picked a name.
             displayName = identity.displayName.ifBlank { Build.MODEL }.take(64),
-            signingPublicKey = identity.publicKey(),
+            signer = identity,
+            timestampSeconds = timeSource.wallClockSeconds(),
         )
     }
     val peerRepository = PeerRepository(database.trustedPeerDao())

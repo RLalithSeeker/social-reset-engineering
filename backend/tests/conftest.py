@@ -1,4 +1,6 @@
+import base64
 import os
+import time
 import uuid
 from datetime import datetime, timedelta
 
@@ -14,13 +16,16 @@ os.environ["GROQ_API_KEY"] = "test-provider-key"
 
 import pytest
 import pytest_asyncio
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.hashes import SHA256
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from httpx import ASGITransport, AsyncClient
 from sqlmodel import Session
 
 from app.db import create_all, get_engine
 from app.main import app
 from app.models import Device, PairingSession, ProgressShare, RelayedEvent, ResetSession
-from app.security import RateLimiter
+from app.security import RateLimiter, registration_message
 
 
 @pytest_asyncio.fixture
@@ -44,36 +49,39 @@ def _clean_state():
     yield
 
 
-async def register_device(client: AsyncClient, device_id: str | None = None, key: str | None = None) -> tuple[str, str]:
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def new_key() -> ec.EllipticCurvePrivateKey:
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+def registration(device_id: str, key: ec.EllipticCurvePrivateKey, timestamp: int | None = None) -> dict:
+    timestamp = int(time.time()) if timestamp is None else timestamp
+    public = _b64(key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo))
+    return {
+        "deviceId": device_id,
+        "protocolVersion": 1,
+        "displayName": "test-device",
+        "signingPublicKey": public,
+        "timestamp": timestamp,
+        "signature": _b64(key.sign(registration_message(device_id, public, timestamp), ec.ECDSA(SHA256()))),
+    }
+
+
+async def register_device(client: AsyncClient, device_id: str | None = None, key: ec.EllipticCurvePrivateKey | None = None) -> tuple[str, str]:
     device_id = device_id or f"dev-{uuid.uuid4()}"
-    key = key or f"key-{uuid.uuid4()}"
-    resp = await client.post(
-        "/v1/devices/register",
-        json={
-            "deviceId": device_id,
-            "protocolVersion": 1,
-            "displayName": "test-device",
-            "signingPublicKey": key,
-        },
-    )
+    resp = await client.post("/v1/devices/register", json=registration(device_id, key or new_key()))
     assert resp.status_code == 200
     return device_id, resp.json()["accessToken"]
 
 
 def register_device_sync(
-    client, device_id: str | None = None, key: str | None = None
+    client, device_id: str | None = None, key: ec.EllipticCurvePrivateKey | None = None
 ) -> tuple[str, str]:
     device_id = device_id or f"dev-{uuid.uuid4()}"
-    key = key or f"key-{uuid.uuid4()}"
-    resp = client.post(
-        "/v1/devices/register",
-        json={
-            "deviceId": device_id,
-            "protocolVersion": 1,
-            "displayName": "test-device",
-            "signingPublicKey": key,
-        },
-    )
+    resp = client.post("/v1/devices/register", json=registration(device_id, key or new_key()))
     assert resp.status_code == 200
     return device_id, resp.json()["accessToken"]
 

@@ -20,6 +20,8 @@ class DeviceRegisterRequest(BaseModel):
     protocolVersion: int
     displayName: str = Field(default="", max_length=128)
     signingPublicKey: str = Field(min_length=1, max_length=2048)
+    timestamp: int
+    signature: str = Field(min_length=1, max_length=512)
 
 
 class DeviceRegisterResponse(BaseModel):

@@ -90,6 +90,7 @@ Flat JSON: strings, 64-bit integers, booleans or null, with `kind: "PROGRESS"`,
 | `SR_LOG_LEVEL`              | `INFO`                        | JSON structured logging     |
 | `GROQ_API_KEY`              | *(empty → keeper answers 503)* | Provider key, never logged |
 | `SR_KEEPER_MODEL`           | `openai/gpt-oss-120b`         | Needs strict JSON schema support |
+| `SR_KEEPER_FALLBACK_MODEL`  | `openai/gpt-oss-20b`          | Tried once when the first model is out of quota; empty = off |
 | `SR_KEEPER_TIMEOUT_SECONDS` | `6`                           | Total, including the one retry |
 
 ## Security posture

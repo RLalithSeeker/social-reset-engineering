@@ -154,7 +154,7 @@ async def test_provider_error_is_503(client, provider, status) -> None:
     provider.answers = [httpx.Response(status, json={"error": "secret detail"})]
     resp = await ask(client, body())
     assert (resp.status_code, resp.json()) == (503, {"detail": "keeper unavailable"})
-    assert len(provider.requests) == 1
+    assert len(provider.requests) == (2 if status == 429 else 1)  # quota: the fallback model gets a try
 
 
 async def test_provider_timeout_is_503(client, provider, monkeypatch) -> None:
@@ -302,3 +302,11 @@ async def test_only_a_chat_with_an_offer_gets_the_negotiation_rule(client, provi
     offered, asked = (request["messages"][0]["content"] for request in provider.requests)
     assert "already accepted" in offered
     assert "already accepted" not in asked
+
+
+async def test_out_of_quota_uses_the_fallback_model(client: AsyncClient, provider) -> None:
+    provider.answers = [httpx.Response(429), output()]
+    resp = await ask(client, body())
+    assert resp.status_code == 200
+    settings = get_settings()
+    assert [r["model"] for r in provider.requests] == [settings.keeper_model, settings.keeper_fallback_model]
