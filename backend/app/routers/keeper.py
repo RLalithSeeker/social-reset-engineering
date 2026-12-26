@@ -1,10 +1,8 @@
 import logging
-from collections.abc import AsyncIterator
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
-from app.config import get_settings
 from app.logging import redact_device
 from app.models import Device
 from app.schemas import KeeperReplyRequest, KeeperReplyResponse
@@ -17,9 +15,9 @@ router = APIRouter(prefix="/v1/keeper", tags=["keeper"])
 KEEPER_PER_MIN = 20
 
 
-async def provider_client() -> AsyncIterator[httpx.AsyncClient]:
-    async with httpx.AsyncClient(timeout=get_settings().keeper_timeout_seconds) as client:
-        yield client
+def provider_client(request: Request) -> httpx.AsyncClient:
+    """The app-wide client. Building one per request costs about a second and blocks the event loop."""
+    return request.app.state.provider_client
 
 
 @router.post("/reply", response_model=KeeperReplyResponse)

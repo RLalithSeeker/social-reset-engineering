@@ -118,6 +118,7 @@ class LocalKeeper {
             "payment", "pay", "bank", "refund", "otp", "verification", "log ?in code", "reply", "respond", "answer",
             "send", "message (?:my|a|the|from)", "text (?:my|back)", "call (?:my|a|the|back)", "tell (?:my|him|her|them)",
             "look up", "find (?:the|a|my|out)", "recipe", "tutorial", "post (?:the|an?|our|my)", "upload",
+            "alarm", "timer", "reminder", "train", "bus", "flight", "taxi", "cab", "ride", "password", "contact",
             "pick ?up", "event", "landlord", "customer", "support",
         )
         val URGE = words(

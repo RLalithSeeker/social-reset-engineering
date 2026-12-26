@@ -137,6 +137,17 @@ class CheckInControllerTest {
     }
 
     @Test
+    fun `offline at night an unrecognised reason is asked about before any hold`() = runTest {
+        time.wallSeconds = epoch("2026-09-07T23:30:00")
+        door.open(CHAT, cause)
+        door.send("my cousin wants the xylophone thing")
+        assertNull(state.holdUntil)
+        assertEquals(LocalKeeper().line(Verdict.Ask, Personality.GENTLE), lastLine)
+        door.send("the xylophone thing")
+        assertNotNull(state.holdUntil)
+    }
+
+    @Test
     fun `leaving and coming back does not reset the conversation`() = runTest {
         door.open(CHAT, cause)
         door.send("because")

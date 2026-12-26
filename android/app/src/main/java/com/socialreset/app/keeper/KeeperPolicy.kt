@@ -23,6 +23,8 @@ object KeeperPolicy {
         val ceiling: Int? = null,
         val currentOffer: Int? = null,
         val wantsMore: Boolean = false,
+        /** The intent comes from keywords. A word they miss must not cost the user a hold. */
+        val guessed: Boolean = false,
     )
 
     fun capMinutes(strictness: Int): Int = listOf(30, 20, 15, 10, 5)[index(strictness)]
@@ -45,7 +47,8 @@ object KeeperPolicy {
         val ceiling = ceiling(request)
         return when (cell(request.intent, column(request))) {
             Cell.PASS -> pass(request, ceiling)
-            Cell.HOLD -> hold
+            Cell.HOLD ->
+                if (request.guessed && request.intent == Intent.VAGUE && !request.alreadyAsked) askOr(hold, request) else hold
             Cell.ASK_THEN_PASS, Cell.ASK_THEN_HALF -> if (request.alreadyAsked) pass(request, ceiling) else askOr(hold, request)
             Cell.ASK_THEN_HOLD -> if (request.alreadyAsked) hold else askOr(hold, request)
         }

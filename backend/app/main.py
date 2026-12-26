@@ -3,6 +3,7 @@ import json
 import logging
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from starlette.middleware import Middleware
@@ -81,7 +82,8 @@ async def lifespan(app: FastAPI):
     cleanup_task = None
     if settings.cleanup_interval_seconds > 0:
         cleanup_task = asyncio.create_task(cleanup_loop())
-    yield
+    async with httpx.AsyncClient(timeout=settings.keeper_timeout_seconds) as app.state.provider_client:
+        yield
     if cleanup_task:
         cleanup_task.cancel()
         try:

@@ -26,6 +26,7 @@ class LocalKeeperTest {
 
     @Test
     fun `sorts reasons`() {
+        assertEquals(Intent.NEED, LocalKeeper().classify("need to set an alarm for my train, 1 minute"))
         val cases = mapOf(
             "I need to reply to my boss about the meeting" to Intent.NEED,
             "my login code is in there" to Intent.NEED,

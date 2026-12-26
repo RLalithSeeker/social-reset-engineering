@@ -203,6 +203,7 @@ class CheckInController(
             ceiling = talk.ceiling,
             currentOffer = talk.offer,
             wantsMore = MORE.containsMatchIn(message.lowercase()),
+            guessed = reply?.intent == null,
         )
         val verdict = KeeperPolicy.decide(request)
         val words = when {
