@@ -1,65 +1,57 @@
 package com.socialreset.app
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import com.socialreset.app.notifications.AppNotifier
 import com.socialreset.app.pairing.PairingInvite
-import com.socialreset.app.platform.PermissionChecker
+import com.socialreset.app.ui.shell.AppShell
+import com.socialreset.app.ui.shell.Arrival
+import com.socialreset.app.ui.shell.UiPrefs
+import com.socialreset.app.ui.theme.SocialResetTheme
 
-/** Placeholder: shows the state of the engine. The UI layer replaces the content. */
 class MainActivity : ComponentActivity() {
-    private val container get() = (application as SocialResetApp).container
-    private var status by mutableStateOf<PermissionChecker.Status?>(null)
-    private var invite by mutableStateOf<PairingInvite?>(null)
+    private var arrival by mutableStateOf<Arrival?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(LightBars, LightBars)
         super.onCreate(savedInstanceState)
-        invite = PairingInvite.parse(intent.dataString)
+        // After a recreation the intent is an old one that was already followed.
+        if (savedInstanceState == null) arrival = arrivalFrom(intent)
+        val container = (application as SocialResetApp).container
         setContent {
-            val rules by container.ruleRepository.observe().collectAsState(emptyList())
-            val session by container.focusManager.current.collectAsState()
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Social Reset", style = MaterialTheme.typography.headlineMedium)
-                        Text("Protection: ${status?.protection}")
-                        Text("Rules: ${rules.size}")
-                        Text("Focus: ${session?.name ?: "none"}")
-                        invite?.let { Text("Pairing invite received. Confirm it on the People tab.") }
-                        status?.missing?.forEach { permission ->
-                            Button(onClick = { startActivity(container.permissionChecker.settingsIntent(permission)) }) {
-                                Text("Allow $permission")
-                            }
-                        }
-                    }
-                }
-            }
+            SocialResetTheme { AppShell(container, UiPrefs.of(this), arrival, onArrived = { arrival = null }) }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        invite = PairingInvite.parse(intent.dataString)
+        arrivalFrom(intent)?.let { arrival = it }
     }
 
-    override fun onResume() {
-        super.onResume()
-        status = container.permissionChecker.status()
+    companion object {
+        /** Dark icons on every field; the app has no dark theme. */
+        val LightBars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+
+        /** [destination] is one of the AppNotifier.DESTINATION values. */
+        fun intent(context: Context, destination: String): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(AppNotifier.EXTRA_DESTINATION, destination)
+
+        private fun arrivalFrom(intent: Intent): Arrival? {
+            // Reopened from Recents: the old link must not be followed again.
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+            PairingInvite.parse(intent.dataString)?.let { return Arrival.Invite(it) }
+            return intent.getStringExtra(AppNotifier.EXTRA_DESTINATION)?.let { Arrival.Tab(it) }
+        }
     }
 }

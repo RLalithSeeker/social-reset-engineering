@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kit -->
+    <string name="a_back">Back</string>
+    <string name="a_send">Send</string>
+    <string name="a_loading">Working</string>
+    <string name="a_less">Less, %1$s</string>
+    <string name="a_more">More, %1$s</string>
+    <string name="a_counter">%1$d of %2$d</string>
+    <string name="a_strictness_of">%1$d of 5, %2$s</string>
+    <string name="a_thinking">%1$s is thinking</string>
+    <string name="a_step_of">Step %1$d of %2$d</string>
+    <string name="a_hour_rows">One row is one hour. %1$s in total, %2$s in limited apps</string>
+    <string name="a_band_kept">%1$s kept</string>
+    <string name="a_band_cut">%1$s cut by an Emergency pass</string>
+    <string name="a_band_today">%1$s still open</string>
+    <string name="a_band_off">%1$s not protected</string>
+    <string name="a_band_future">%1$s to come</string>
+
+    <!-- Tabs -->
+    <string name="a_today">Today</string>
+    <string name="a_limits">Limits</string>
+    <string name="a_focus">Focus</string>
+    <string name="a_people">People</string>
+    <string name="a_keeper">Keeper</string>
+    <string name="a_insights">Insights</string>
+
+    <!-- Shared words -->
+    <string name="a_try_again">Try again</string>
+    <string name="a_fix_it">Fix it</string>
+    <string name="a_go_back">Go back</string>
+    <string name="a_end_now">End now</string>
+    <string name="a_emergency">Emergency</string>
+    <string name="a_leave_it">Leave it</string>
+    <string name="a_someone">Someone</string>
+    <string name="a_no">No</string>
+    <string name="a_min">min</string>
+    <string name="a_minutes_short">%1$d min</string>
+    <string name="a_open_until">%1$s is open until %2$s.</string>
+    <string name="a_ends_at">Ends at %1$s</string>
+    <string name="a_close_go_home">Close and go home</string>
+
+    <!-- Today -->
+    <string name="a_loading_today">Loading today</string>
+    <string name="a_protection_on">Protection is on</string>
+    <string name="a_limits_not_working">Limits are not working.</string>
+    <string name="a_missing_usage">Social Reset does not have Usage access.</string>
+    <string name="a_missing_accessibility">Accessibility is off for Social Reset.</string>
+    <string name="a_missing_both">Social Reset needs Accessibility and Usage access.</string>
+    <string name="a_everything_open_until">Everything is open until %1$s.</string>
+    <string name="a_time_left">%1$s left</string>
+    <string name="a_read_failed">Could not read today’s usage.</string>
+    <string name="a_read_failed_text">This is the last reading, from %1$s.</string>
+    <string name="a_no_reading">No reading</string>
+    <string name="a_no_reading_text">Minutes are not being counted, so daily limits will not close anything.</string>
+    <string name="a_so_far">So far today</string>
+    <string name="a_less_than_usual">%1$s less than your usual %2$s</string>
+    <string name="a_more_than_usual">%1$s more than your usual %2$s</string>
+    <string name="a_same_as_usual">The same as your usual %1$s</string>
+    <string name="a_in_limited">in limited apps</string>
+    <string name="a_everything_else">everything else</string>
+    <string name="a_first_limit">Your first limit is where this starts</string>
+    <string name="a_first_limit_text">Pick the one app you open without deciding to.</string>
+    <string name="a_set_limit">Set a limit</string>
+    <string name="a_close_to_limit">Close to the limit</string>
+    <string name="a_your_limits">Your limits</string>
+    <string name="a_line_open_until">Open until %1$s</string>
+    <string name="a_line_closed_today">Closed all day</string>
+    <string name="a_line_used_up">Used up. Opens at midnight</string>
+    <string name="a_line_shared">%1$s, shared</string>
+    <string name="a_line_most_used">Most used app: %1$s</string>
+    <string name="a_on_now">On now</string>
+    <string name="a_tonight">Tonight</string>
+    <string name="a_next_schedule">Next schedule</string>
+    <string name="a_starts_in">Starts in %1$s</string>
+    <string name="a_kept_days">Kept days</string>
+    <string name="a_cut_day">%1$s was cut by an Emergency pass. The days before it still happened.</string>
+    <string name="a_cut_today">Today was cut by an Emergency pass. The days before it still happened.</string>
+    <string name="a_read_week">Read your week</string>
+
+    <!-- Emergency -->
+    <string name="a_emergency_title">Emergency pass</string>
+    <string name="a_emergency_headline">Open everything, no questions.</string>
+    <string name="a_emergency_cost">It is written in your record, and today will not add to your kept days. That is all that happens.</string>
+    <string name="a_emergency_open_for">Open for %1$s</string>
+    <string name="a_until">until %1$s</string>
+    <string name="a_until_tomorrow">until tomorrow, %1$s</string>
+
+    <!-- Block screen -->
+    <string name="a_knot_tied">Two strands tied in a knot</string>
+    <string name="a_knot_waiting">Your strand, waiting for theirs</string>
+    <string name="a_knot_open">Your strand</string>
+    <string name="a_knot_slipped">The knot has slipped open</string>
+    <string name="a_knot_vouched">Your strand, held by another person</string>
+    <string name="a_knot_loosens">A knot that loosens as time passes</string>
+    <string name="a_used_up_today">%1$s is used up for today.</string>
+    <string name="a_closed_today">%1$s is closed today.</string>
+    <string name="a_closed_today_text">That is how you set it. You can change it in Limits.</string>
+    <string name="a_used_of_midnight">%1$s. It opens again at midnight.</string>
+    <string name="a_used_of_min">%1$d of %2$d min</string>
+    <string name="a_used_of">%1$s of %2$s</string>
+    <string name="a_schedule_on">%1$s is on until %2$s.</string>
+    <string name="a_schedule_closes">It closes %1$s.</string>
+    <string name="a_schedule_one_of">%1$s is one of %2$d apps it closes.</string>
+    <string name="a_in_focus">You are in a Focus session.</string>
+    <string name="a_focus_opens">%1$s opens when %2$s ends at %3$s.</string>
+    <string name="a_focus_opens_round">%1$s opens when this round of %2$s ends at %3$s.</string>
+    <string name="a_on_hold">%1$s is on hold.</string>
+    <string name="a_hold_again_in">You can check in again in %1$s.</string>
+    <string name="a_check_in_at">Check in at %1$s</string>
+    <string name="a_check_in_with">Check in with %1$s</string>
+    <string name="a_ask_person">Ask a person</string>
+    <string name="a_ask_name">Ask %1$s</string>
+    <string name="a_ask_name_too">Ask %1$s too</string>
+    <string name="a_ask_someone_else">Ask someone else</string>
+    <string name="a_asking">Asking %1$s</string>
+    <string name="a_ask_failed">Could not reach %1$s.</string>
+    <string name="a_ask_who">Who do you want to ask?</string>
+    <string name="a_ask_who_text">They see that you want %1$s, and nothing else.</string>
+    <string name="a_pair_for_next_time">Pair with someone for next time</string>
+    <string name="a_back_to_focus">Back to focus</string>
+    <string name="a_end_session_early">End session early</string>
+    <string name="a_request_expired">%1$s did not answer in time.</string>
+    <string name="a_asked_at">Asked %1$s at %2$s</string>
+    <string name="a_request_ends_in">The request ends in %1$s.</string>
+    <string name="a_cancel_request">Cancel request</string>
+    <string name="a_said_not_now">%1$s said not now.</string>
+    <string name="a_declined_text">That is an answer from someone on your side.</string>
+    <string name="a_closes_by_itself">It closes by itself.</string>
+    <string name="a_open_app">Open %1$s</string>
+    <string name="a_changed_mind">I changed my mind</string>
+
+    <!-- Check-in -->
+    <string name="a_chat_limit">%1$s, limit reached</string>
+    <string name="a_chat_closed">%1$s, closed today</string>
+    <string name="a_chat_schedule">%1$s, %2$s is on</string>
+    <string name="a_reply_to">Reply to %1$s</string>
+    <string name="a_listening">I am listening</string>
+    <string name="a_ask_person_instead">Ask a person instead</string>
+    <string name="a_offline">No connection.</string>
+    <string name="a_offline_keeper">%1$s answers from this phone, with shorter words.</string>
+    <string name="a_minute_pass">%1$d minute Pass</string>
+    <string name="a_app_until">%1$s, until %2$s</string>
+    <string name="a_need_longer">Need longer? Say so. %1$d min is the most at a time.</string>
+    <string name="a_on_hold_card">%1$s is on hold</string>
+    <string name="a_hold_text">The knot loosens as time passes. You can check in again at %1$s.</string>
+    <string name="a_back_home">Back to home</string>
+    <string name="a_passes_spent_text">%1$s is back at midnight. A person can still vouch for you.</string>
+    <string name="a_remember_this">Remember this?</string>
+    <string name="a_quoted">“%1$s”</string>
+    <string name="a_remember">Remember</string>
+    <string name="a_call_emergency">Call emergency services</string>
+    <string name="a_call_someone">Call someone you trust</string>
+    <string name="a_open_all">Open all my apps, no questions</string>
+
+    <!-- Focus -->
+    <string name="a_focus_blocked">Focus cannot start.</string>
+    <string name="a_focus_blocked_text">It needs Accessibility to notice when a closed app opens.</string>
+    <string name="a_one_stretch">One stretch</string>
+    <string name="a_pomodoro">Pomodoro</string>
+    <string name="a_start_length">Start %1$s</string>
+    <string name="a_length">Length</string>
+    <string name="a_one_turn">One turn is 15 minutes. Ends at %1$s.</string>
+    <string name="a_pomodoro_text">%1$s of focus. Your apps open in each break.</string>
+    <string name="a_pomodoro_text_single">%1$s of focus.</string>
+    <string name="a_break">Break</string>
+    <string name="a_rounds">Rounds</string>
+    <string name="a_what_doing">What are you doing?</string>
+    <string name="a_name_first">Give it a name first.</string>
+    <string name="a_save_preset">Save preset</string>
+    <string name="a_delete_preset">Delete preset %1$s</string>
+    <string name="a_choose_apps">Choose the apps to close</string>
+    <string name="a_pick_one_app">Pick at least one app.</string>
+    <string name="a_paused">Paused</string>
+    <string name="a_left">left</string>
+    <string name="a_left_when_back">left when you return</string>
+    <string name="a_of_break_left">of break left</string>
+    <string name="a_left_in_round">left in round %1$d</string>
+    <string name="a_starts_again_in">Starts again by itself in %1$s</string>
+    <string name="a_round_starts_at">Round %1$d starts at %2$s</string>
+    <string name="a_round_break_at">Round %1$d of %2$d. Break at %3$s</string>
+    <string name="a_round_ends_at">Round %1$d of %2$d. Ends at %3$s</string>
+    <string name="a_apps_open">Your apps are open</string>
+    <string name="a_pause">Pause</string>
+    <string name="a_resume">Resume</string>
+    <string name="a_end_early">End early</string>
+    <string name="a_pause_used">You have used your pause.</string>
+    <string name="a_end_now_question">End now?</string>
+    <string name="a_keep_going">Keep going</string>
+    <string name="a_done_title">Done. All of it.</string>
+    <string name="a_done_week">That makes %1$s of focus this week.</string>
+    <string name="a_back_to_today">Back to Today</string>
+    <string name="a_same_again">Same again</string>
+
+    <plurals name="a_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="a_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="a_window_apps">
+        <item quantity="one">%1$s to %2$s, %3$d app</item>
+        <item quantity="other">%1$s to %2$s, %3$d apps</item>
+    </plurals>
+    <plurals name="a_kept_in_a_row">
+        <item quantity="one">%1$d kept day</item>
+        <item quantity="other">%1$d kept days in a row</item>
+    </plurals>
+    <plurals name="a_used_of_shared">
+        <item quantity="one">%1$s, shared with %2$d other app. It opens again at midnight.</item>
+        <item quantity="other">%1$s, shared with %2$d other apps. It opens again at midnight.</item>
+    </plurals>
+    <plurals name="a_passes_left">
+        <item quantity="one">%1$d Pass left today.</item>
+        <item quantity="other">%1$d Passes left today.</item>
+    </plurals>
+    <plurals name="a_vouched">
+        <item quantity="one">%1$s vouched for %2$d minute.</item>
+        <item quantity="other">%1$s vouched for %2$d minutes.</item>
+    </plurals>
+    <plurals name="a_take_minutes">
+        <item quantity="one">Take %1$d minute</item>
+        <item quantity="other">Take %1$d minutes</item>
+    </plurals>
+    <plurals name="a_passes_spent">
+        <item quantity="one">Your Pass for today is used.</item>
+        <item quantity="other">Your %1$d Passes for today are used.</item>
+    </plurals>
+    <plurals name="a_start_rounds">
+        <item quantity="one">Start %1$d round</item>
+        <item quantity="other">Start %1$d rounds</item>
+    </plurals>
+    <plurals name="a_apps_close">
+        <item quantity="one">%1$d app closes</item>
+        <item quantity="other">%1$d apps close</item>
+    </plurals>
+    <plurals name="a_apps_closed">
+        <item quantity="one">%1$d app is closed</item>
+        <item quantity="other">%1$d apps are closed</item>
+    </plurals>
+    <plurals name="a_apps_stay_closed">
+        <item quantity="one">%1$d app stays closed</item>
+        <item quantity="other">%1$d apps stay closed</item>
+    </plurals>
+    <plurals name="a_min_left">
+        <item quantity="one">%1$d min is left.</item>
+        <item quantity="other">%1$d min are left.</item>
+    </plurals>
+    <plurals name="a_did_count">
+        <item quantity="one">The %1$d you did still counts.</item>
+        <item quantity="other">The %1$d you did still count.</item>
+    </plurals>
+    <plurals name="a_done_apps">
+        <item quantity="one">Your app is open again, inside its limits.</item>
+        <item quantity="other">Your %1$d apps are open again, inside their limits.</item>
+    </plurals>
+</resources>

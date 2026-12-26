@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission
@@ -33,14 +34,18 @@
     <application
         android:name=".SocialResetApp"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
+        android:theme="@style/Theme.SocialReset"
         android:networkSecurityConfig="@xml/network_security_config">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -65,7 +70,8 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:taskAffinity="com.socialreset.app.block"
-            android:theme="@style/Theme.SocialReset.BlockOverlay" />
+            android:theme="@style/Theme.SocialReset.BlockOverlay"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".enforcement.AccessibilityEnforcementService"
