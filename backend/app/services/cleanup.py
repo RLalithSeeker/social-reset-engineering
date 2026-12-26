@@ -23,7 +23,11 @@ def run_cleanup() -> int:
         reset_cutoff = _now() - timedelta(seconds=settings.reset_session_ttl_seconds)
         event_cutoff = _now() - timedelta(seconds=settings.event_ttl_seconds)
 
-        for row in session.exec(select(PairingSession).where(PairingSession.created_at < pairing_cutoff)).all():
+        # A completed pairing is the record that two devices know each other; only codes expire.
+        stale_pairings = select(PairingSession).where(
+            PairingSession.created_at < pairing_cutoff, PairingSession.status != "completed"
+        )
+        for row in session.exec(stale_pairings).all():
             session.delete(row)
             count += 1
 

@@ -1,5 +1,6 @@
 import os
 import uuid
+from datetime import datetime, timedelta
 
 os.environ.setdefault("SR_SERVER_SECRET", "test-secret-not-for-production")
 os.environ.setdefault("SR_DATABASE_URL", "sqlite:///./test_socialreset.db")
@@ -8,14 +9,17 @@ os.environ.setdefault("SR_CLEANUP_INTERVAL_SECONDS", "0")
 os.environ.setdefault("SR_WS_IDLE_TIMEOUT_SECONDS", "2")
 os.environ.setdefault("SR_JWT_TTL_SECONDS", "300")
 os.environ.setdefault("SR_EVENT_TTL_SECONDS", "86400")
+# Not setdefault: a real key on the machine must never reach a unit test.
+os.environ["GROQ_API_KEY"] = "test-provider-key"
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
+from sqlmodel import Session
 
 from app.db import create_all, get_engine
 from app.main import app
-from app.models import Device, PairingSession, RelayedEvent, ResetSession
+from app.models import Device, PairingSession, ProgressShare, RelayedEvent, ResetSession
 from app.security import RateLimiter
 
 
@@ -33,7 +37,7 @@ def _clean_state():
     engine = get_engine()
     create_all()
     with engine.connect() as conn:
-        for model in (RelayedEvent, ResetSession, PairingSession, Device):
+        for model in (ProgressShare, RelayedEvent, ResetSession, PairingSession, Device):
             conn.execute(model.__table__.delete())
         conn.commit()
     RateLimiter._buckets.clear()
@@ -72,6 +76,24 @@ def register_device_sync(
     )
     assert resp.status_code == 200
     return device_id, resp.json()["accessToken"]
+
+
+def pair(device_a: str, device_b: str, status: str = "completed") -> None:
+    """Record a pairing directly; test_pairing.py covers the real handshake."""
+    now = datetime(2026, 1, 1)
+    with Session(get_engine()) as session:
+        session.add(
+            PairingSession(
+                session_id=str(uuid.uuid4()),
+                code_hash="-",
+                creator_device_id=device_a,
+                peer_device_id=device_b,
+                status=status,
+                created_at=now,
+                expires_at=now + timedelta(minutes=5),
+            )
+        )
+        session.commit()
 
 
 def auth_headers(token: str) -> dict:

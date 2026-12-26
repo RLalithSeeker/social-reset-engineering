@@ -8,7 +8,6 @@ from sqlmodel import Session, select
 
 from app.config import get_settings
 from app.db import get_engine
-from app.logging import redact_device
 from app.models import Device
 
 JWTAuthError = jwt.PyJWTError
@@ -92,6 +91,7 @@ class RateLimiter:
 
 
 def enforce_rate_limit(device_id: str | None, route: str, capacity: int, window: float) -> None:
-    key = f"{route}:{redact_device(device_id or 'anon')}"
+    # The full id: a shortened one would let a look-alike id drain someone else's bucket.
+    key = f"{route}:{device_id or 'anon'}"
     if not RateLimiter.check(key, capacity, window):
         raise HTTPException(status_code=429, detail="rate limit exceeded")

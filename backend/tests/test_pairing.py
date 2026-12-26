@@ -163,3 +163,60 @@ async def test_complete_pairing(client: AsyncClient) -> None:
     assert body["peerDeviceId"] == device_b
     assert body["peerSigningPublicKey"] == "peer-key"
     assert body["peerEphemeralPublicKey"] == "peer-ephemeral"
+
+
+async def test_completing_before_the_join_neither_pairs_nor_burns_the_code(client: AsyncClient) -> None:
+    _, token_a = await register_device(client)
+    device_b, token_b = await register_device(client)
+    pairing_id, code = await _create_pairing(client, token_a)
+    complete = f"/v1/pairing/sessions/{pairing_id}/complete"
+    join = f"/v1/pairing/sessions/{pairing_id}/join"
+    joining = {"code": code, "deviceId": device_b, "signingPublicKey": "k", "ephemeralPublicKey": "e"}
+
+    assert (await client.post(complete, headers=auth_headers(token_a), json={})).status_code == 409
+    assert (await client.post(join, headers=auth_headers(token_a), json=joining)).status_code == 409
+    assert (await client.post(join, headers=auth_headers(token_b), json=joining)).status_code == 200
+    for _ in range(2):
+        assert (await client.post(complete, headers=auth_headers(token_a), json={})).status_code == 200
+
+
+async def test_the_android_flow_allows_a_reset_in_both_directions(client: AsyncClient) -> None:
+    """Creator creates, peer joins, only the creator completes: see PairingCoordinator.kt."""
+    device_a, token_a = await register_device(client)
+    device_b, token_b = await register_device(client)
+    pairing_id, code = await _create_pairing(client, token_a)
+    await client.post(
+        f"/v1/pairing/sessions/{pairing_id}/join",
+        headers=auth_headers(token_b),
+        json={
+            "code": code,
+            "deviceId": device_b,
+            "signingPublicKey": "peer-key",
+            "ephemeralPublicKey": "peer-ephemeral",
+            "protocolVersion": 1,
+            "requestId": "join-1",
+        },
+    )
+
+    async def reset(token: str, requester: str, peer: str) -> int:
+        resp = await client.post(
+            "/v1/sessions",
+            headers=auth_headers(token),
+            json={
+                "sessionId": f"res-{requester}",
+                "requestId": f"req-{uuid.uuid4()}",
+                "requesterDeviceId": requester,
+                "peerDeviceId": peer,
+                "blockedPackage": "com.example.social",
+                "resetType": "FRIEND_ACCEPTED",
+                "ttl_seconds": None,
+            },
+        )
+        return resp.status_code
+
+    assert await reset(token_a, device_a, device_b) == 403
+    await client.post(
+        f"/v1/pairing/sessions/{pairing_id}/complete", headers=auth_headers(token_a), json={"requestId": "c"}
+    )
+    assert await reset(token_a, device_a, device_b) == 201
+    assert await reset(token_b, device_b, device_a) == 201

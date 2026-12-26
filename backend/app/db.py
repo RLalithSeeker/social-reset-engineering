@@ -6,6 +6,13 @@ from app.config import get_settings
 
 engine = None
 
+# Columns added after a table first shipped; create_all only creates whole tables.
+ADDED_COLUMNS = (
+    ("pairing_sessions", "creator_ephemeral_public_key", "VARCHAR"),
+    ("relayed_events", "delivered_at", "DATETIME"),
+    ("relayed_events", "delivery_attempts", "INTEGER NOT NULL DEFAULT 0"),
+)
+
 
 def get_engine():
     global engine
@@ -32,14 +39,10 @@ def migrate_sqlite() -> None:
     if engine.dialect.name != "sqlite":
         return
     inspector = inspect(engine)
-    if "pairing_sessions" not in inspector.get_table_names():
-        return
-    columns = {column["name"] for column in inspector.get_columns("pairing_sessions")}
-    if "creator_ephemeral_public_key" not in columns:
-        with engine.begin() as conn:
-            conn.execute(
-                text("ALTER TABLE pairing_sessions ADD COLUMN creator_ephemeral_public_key VARCHAR")
-            )
+    for table, column, ddl in ADDED_COLUMNS:
+        if column not in {existing["name"] for existing in inspector.get_columns(table)}:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
 def get_session() -> Session:
