@@ -64,11 +64,11 @@ class BlockOverlayActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        inFront = true
+        if (::app.isInitialized) showing = app.packageName
     }
 
     override fun onPause() {
-        inFront = false
+        showing = null
         super.onPause()
     }
 
@@ -77,6 +77,7 @@ class BlockOverlayActivity : ComponentActivity() {
         setIntent(intent)
         appFrom(intent)?.let {
             app = it
+            if (showing != null) showing = it.packageName
             viewModel.show(it)
         }
     }
@@ -126,8 +127,9 @@ class BlockOverlayActivity : ComponentActivity() {
     }
 
     companion object {
-        /** Only touched on the main thread. */
-        var inFront = false
+        /** The app whose block screen the user is looking at. */
+        @Volatile
+        var showing: String? = null
             private set
 
         private const val EXTRA_PACKAGE = "packageName"

@@ -71,7 +71,7 @@ class AppPickerViewModel(
                 val top = onTop.map { it.packageName }.toSet()
                 // A chosen app stays on the list after it was uninstalled, or it could not be removed.
                 val rest = installed.filter { it.packageName !in top }
-                    .sortedWith(compareByDescending<AppRef> { seconds[it.packageName] ?: 0 }.thenBy { it.label.lowercase() })
+                    .sortedWith(compareByDescending<AppRef> { seconds[it.packageName] ?: 0L }.thenBy { it.label.lowercase() })
                 val all = (onTop + rest).map { PickableApp(it, seconds[it.packageName]) }
                 _state.update { it.copy(loading = false, apps = all) }
             } catch (e: CancellationException) {

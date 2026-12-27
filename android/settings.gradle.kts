@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SocialReset"
-include(":app")
+include(":app", ":journeys")

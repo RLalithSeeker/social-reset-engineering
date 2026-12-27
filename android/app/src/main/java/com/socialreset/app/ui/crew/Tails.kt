@@ -291,8 +291,8 @@ private fun bandSeconds(longest: Long): Int = intArrayOf(60, 120, 300, 600, 1200
 @Composable
 fun TailBars(bars: List<TailBarData>, modifier: Modifier = Modifier, averageSeconds: Long? = null, onClick: ((Int) -> Unit)? = null) {
     val slim = bars.size > 7
-    val band = bandSeconds(bars.maxOfOrNull { it.totalSeconds ?: 0 } ?: 0)
-    val top = maxOf(bars.maxOfOrNull { it.totalSeconds ?: 0 } ?: 0, averageSeconds ?: 0, 1)
+    val band = bandSeconds(bars.maxOfOrNull { it.totalSeconds ?: 0L } ?: 0L)
+    val top = maxOf(bars.maxOfOrNull { it.totalSeconds ?: 0L } ?: 0L, averageSeconds ?: 0, 1)
     val ink = LocalField.current.ink
     Box(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {

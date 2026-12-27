@@ -17,6 +17,7 @@ __pycache__/
 android/.gradle/
 android/build/
 android/app/build/
+android/journeys/build/
 android/local.properties
 *.iml
 

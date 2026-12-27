@@ -99,7 +99,7 @@ internal fun buildReport(
             limitedSeconds = day.limitedSeconds(limited),
         )
     }
-    val extremes = extremes(uses.filter { it.seconds != null && it.date < today }) { it.seconds ?: 0 }
+    val extremes = extremes(uses.filter { it.seconds != null && it.date < today }) { it.seconds ?: 0L }
     return Report(
         totalSeconds = days.sumOf { it.totalSeconds },
         averageSeconds = average,

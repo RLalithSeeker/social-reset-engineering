@@ -49,8 +49,8 @@ backend\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 80
 backend\.venv\Scripts\python -m pytest backend -q
 ```
 
-The debug app looks for the relay at `http://10.0.2.2:8099`, the emulator's address for your
-computer. Release builds point at `https://relay.invalid` until you set your own relay in
+The debug app looks for the relay at `http://localhost:8099`. Run `adb reverse tcp:8099 tcp:8099`
+once per connection, and an emulator or a phone on a cable reaches the one on your computer. Release builds point at `https://relay.invalid` until you set your own relay in
 [`android/app/build.gradle.kts`](android/app/build.gradle.kts). `GROQ_API_KEY` is optional.
 
 The camera is asked for only to scan a pairing code; its pictures stay on the phone, and a link works

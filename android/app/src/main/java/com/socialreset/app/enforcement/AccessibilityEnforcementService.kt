@@ -76,7 +76,7 @@ class AccessibilityEnforcementService : AccessibilityService() {
                 container.appScope.launch { container.enforcementController.recordBlocked(decision.app.packageName) }
                 startActivity(BlockOverlayActivity.intent(this, decision.app))
             },
-            blockIsUp = { BlockOverlayActivity.inFront },
+            blockIsUp = { BlockOverlayActivity.showing != null },
             leave = {
                 Log.w("Block screen did not appear; going home")
                 performGlobalAction(GLOBAL_ACTION_HOME)

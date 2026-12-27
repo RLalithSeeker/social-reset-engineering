@@ -86,7 +86,7 @@ data class TodayUi(
 fun limitLines(rules: List<Rule>, used: Map<String, Long>?, passes: List<Pass>, weekday: Int): List<LimitLine> =
     rules.filterIsInstance<DailyLimit>().filter { it.enabled && weekday in it.days && it.apps.isNotEmpty() }.map { rule ->
         val seconds = used?.let { map ->
-            if (rule.shared) rule.apps.sumOf { map[it.packageName] ?: 0 } else rule.apps.maxOf { map[it.packageName] ?: 0 }
+            if (rule.shared) rule.apps.sumOf { map[it.packageName] ?: 0 } else rule.apps.maxOf { map[it.packageName] ?: 0L }
         }
         val open = rule.apps.map { app -> passes.filter { it.covers(app.packageName) }.maxOfOrNull { it.expiresAt } }
         LimitLine(

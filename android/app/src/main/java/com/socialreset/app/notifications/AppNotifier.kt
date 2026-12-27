@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.socialreset.app.MainActivity
 import com.socialreset.app.R
+import com.socialreset.app.enforcement.BlockOverlayActivity
 import com.socialreset.app.focus.FocusPhase
 import com.socialreset.app.focus.FocusSession
 import com.socialreset.app.focus.FocusTick
@@ -68,11 +69,16 @@ class AppNotifier(private val context: Context) : SessionAlerts.Sink, ResetCoord
         "They want ${session.appLabel ?: "an app"} for ${session.requestedSeconds / 60} min.",
     )
 
-    override fun onAnswered(session: ResetSession, from: TrustedPeer, granted: Boolean) = show(
-        session.sessionId.hashCode(), CHANNEL_PEOPLE, DESTINATION_PEOPLE,
-        if (granted) "${from.displayName} said yes" else "${from.displayName} said not now",
-        if (granted) "${session.appLabel ?: label(session.blockedPackage)} is open." else "${session.appLabel ?: label(session.blockedPackage)} stays closed.",
-    )
+    override fun onAnswered(session: ResetSession, from: TrustedPeer, granted: Boolean) {
+        // The block screen shows the answer itself, and a banner would cover it.
+        if (BlockOverlayActivity.showing == session.blockedPackage) return
+        val app = session.appLabel ?: label(session.blockedPackage)
+        show(
+            session.sessionId.hashCode(), CHANNEL_PEOPLE, DESTINATION_PEOPLE,
+            if (granted) "${from.displayName} said yes" else "${from.displayName} said not now",
+            if (granted) "$app is open." else "$app stays closed.",
+        )
+    }
 
     /** Removes the notification of a request that was answered or ran out. */
     fun clearRequest(sessionId: String) = NotificationManagerCompat.from(context).cancel(sessionId.hashCode())

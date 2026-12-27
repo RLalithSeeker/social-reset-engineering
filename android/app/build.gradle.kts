@@ -20,14 +20,14 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Relay base URL. Overridden per build type; never a secret.
-        buildConfigField("String", "RELAY_BASE_URL", "\"http://10.0.2.2:8099\"")
-        buildConfigField("String", "RELAY_WS_URL", "\"ws://10.0.2.2:8099\"")
+        buildConfigField("String", "RELAY_BASE_URL", "\"http://localhost:8099\"")
+        buildConfigField("String", "RELAY_WS_URL", "\"ws://localhost:8099\"")
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // 10.0.2.2 is the emulator's host loopback. Cleartext is debug-only.
+            // localhost reaches the computer after `adb reverse tcp:8099 tcp:8099`, on emulators and real phones alike.
         }
         release {
             isMinifyEnabled = true
