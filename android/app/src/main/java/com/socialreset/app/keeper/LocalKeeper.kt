@@ -2,21 +2,10 @@ package com.socialreset.app.keeper
 
 import com.socialreset.app.rules.BlockCause
 
-/** The Keeper that lives on the phone: sorts reasons by keyword and speaks in fixed lines. */
+/** The Keeper that lives on the phone: sorts reasons with [ReasonSorter] and speaks in fixed lines. */
 class LocalKeeper {
-    fun classify(text: String): Intent {
-        val words = text.lowercase().replace('’', '\'').replace(NEGATED, " ")
-        val need = NEED.containsMatchIn(words)
-        val urge = URGE.containsMatchIn(words)
-        return when {
-            isCrisis(text) -> Intent.NEED
-            need && urge -> Intent.VAGUE
-            need -> Intent.NEED
-            urge -> Intent.URGE
-            BREAK.containsMatchIn(words) -> Intent.BREAK
-            else -> Intent.VAGUE
-        }
-    }
+    /** Danger goes by fixed words, in front of the trained sorter: it must never depend on a guess. */
+    fun classify(text: String): Intent = if (isCrisis(text)) Intent.NEED else ReasonSorter.sort(text)
 
     /** Someone may be in danger. Nothing here jokes, argues or holds. */
     fun isCrisis(text: String): Boolean = CRISIS.containsMatchIn(text.lowercase().replace('’', '\''))
@@ -108,29 +97,6 @@ class LocalKeeper {
     private companion object {
         fun words(vararg alternatives: String) = Regex("\\b(?:${alternatives.joinToString("|")})\\b")
 
-        /** "not for work" must not count as work. */
-        val NEGATED = Regex("\\b(?:not|isn't|isnt|no)\\s+(?:(?:for|a|an|really|about|even|any)\\s+)*\\w+")
-
-        val NEED = words(
-            "work", "job", "boss", "client", "colleague", "meeting", "deadline", "project", "school", "class",
-            "homework", "assignment", "exam", "study", "teacher", "doctor", "hospital", "medicine", "appointment",
-            "emergency", "urgent", "address", "directions", "map", "ticket", "booking", "order", "delivery", "invoice",
-            "payment", "pay", "bank", "refund", "otp", "verification", "log ?in code", "reply", "respond", "answer",
-            "send", "message (?:my|a|the|from)", "text (?:my|back)", "call (?:my|a|the|back)", "tell (?:my|him|her|them)",
-            "look up", "find (?:the|a|my|out)", "recipe", "tutorial", "post (?:the|an?|our|my)", "upload",
-            "alarm", "timer", "reminder", "train", "bus", "flight", "taxi", "cab", "ride", "password", "contact",
-            "pick ?up", "event", "landlord", "customer", "support",
-        )
-        val URGE = words(
-            "bored", "boring", "scroll(?:ing)?", "just (?:want|wanna|because)", "one more (?:video|reel|post|episode|time)",
-            "can't stop", "cant stop", "can't help", "habit", "craving", "crave", "itch(?:ing)?", "fomo", "addicted",
-            "automatic(?:ally)?", "dunno", "don't know", "dont know", "idk", "missing out", "procrastinat\\w+",
-            "avoid(?:ing)?", "gimme", "kill (?:some )?time",
-        )
-        val BREAK = words(
-            "break", "relax(?:ing)?", "rest(?:ing)?", "unwind", "chill", "lunch", "coffee", "tired", "long day",
-            "decompress", "wind down", "finished", "done with", "reward", "commute", "waiting", "free time",
-        )
         val CRISIS = words(
             "suicid\\w*", "kill(?:ing)? myself", "end(?:ing)? my life", "end it all", "want to die", "wanna die",
             "better off dead", "self[- ]?harm\\w*", "hurt(?:ing)? myself", "harm(?:ing)? myself", "cut(?:ting)? myself",

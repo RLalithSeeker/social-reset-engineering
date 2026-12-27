@@ -141,10 +141,10 @@ class CheckInControllerTest {
     fun `offline at night an unrecognised reason is asked about before any hold`() = runTest {
         time.wallSeconds = epoch("2026-09-07T23:30:00")
         door.open(CHAT, cause)
-        door.send("my cousin wants the xylophone thing")
+        door.send("you know why")
         assertNull(state.holdUntil)
         assertEquals(LocalKeeper().line(Verdict.Ask, Personality.GENTLE), lastLine)
-        door.send("the xylophone thing")
+        door.send("just open it")
         assertNotNull(state.holdUntil)
     }
 

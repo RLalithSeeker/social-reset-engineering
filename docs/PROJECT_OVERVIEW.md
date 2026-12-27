@@ -1,8 +1,5 @@
 # How Social Reset works
 
-`LEARN_social-reset.html` in the repository root explains the first version (the peer protocol).
-That protocol is still in use. The rules, the Keeper and the screens below are from version 2.
-
 ## When an app opens
 
 1. `AccessibilityEnforcementService` sees which app is in front. After a restart it asks the usage
@@ -16,7 +13,8 @@ That protocol is still in use. The rules, the Keeper and the screens below are f
 ## A check-in
 
 The reason gets one of four labels: need, break, vague or urge. The label comes from the AI if the
-user allowed it and it answers in time, otherwise from words matched on the phone. `KeeperPolicy`
+user allowed it and it answers in time, otherwise from a small trained sorter on the phone
+([how it is made](../training/README.md)). `KeeperPolicy`
 then looks up the answer from the label, the strictness (1 to 5), the hour, today's Passes and
 how often the app was reopened.
 
@@ -29,8 +27,8 @@ how often the app was reopened.
 | 5 | 5 min | 1 | 20 min |
 
 After 23:00, and when an app is opened again and again, everything but a real need is judged one
-step stricter. When the phone matches words itself and finds none it
-knows, it asks before it holds.
+step stricter. When the phone sorts by itself and cannot tell,
+it asks before it holds.
 
 Emergency Passes open everything for 30 minutes up to a day and never depend on the Keeper.
 

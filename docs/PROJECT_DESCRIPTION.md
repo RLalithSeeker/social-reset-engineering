@@ -18,4 +18,4 @@ for. A real need gets a short Pass, an urge gets a Hold, and a friend you trust 
 - The Keeper is a character with a face and a tail that shows the state: closed like a lock,
   curled around a limit, asleep on an app that is on hold.
 
-More: [overview](PROJECT_OVERVIEW.md) · [state of the work](HANDOFF.md)
+More: [overview](PROJECT_OVERVIEW.md) · [state of the work](STATUS.md)

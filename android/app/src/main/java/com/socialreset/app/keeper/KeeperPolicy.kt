@@ -23,7 +23,7 @@ object KeeperPolicy {
         val ceiling: Int? = null,
         val currentOffer: Int? = null,
         val wantsMore: Boolean = false,
-        /** The intent comes from keywords. A word they miss must not cost the user a hold. */
+        /** The phone sorted the reason by itself. A reason it cannot read must not cost the user a hold. */
         val guessed: Boolean = false,
     )
 

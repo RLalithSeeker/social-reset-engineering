@@ -24,7 +24,8 @@ The phone does. That rule shapes the whole design:
 - The Keeper's AI only labels your reason and writes the words. A fixed table on the phone
   ([`KeeperPolicy.kt`](android/app/src/main/java/com/socialreset/app/keeper/KeeperPolicy.kt))
   turns the label into a Pass, a question or a Hold.
-- The AI is off until you allow it. Without it, the Keeper answers from the phone in simpler words.
+- The AI is off until you allow it. Without it, a [small trained sorter](training/README.md)
+  on the phone reads the reason, in English and Hinglish, and the Keeper answers in simpler words.
 - A friend's Pass is signed on their phone and checked on yours. The server passes it along and
   cannot make one.
 
@@ -33,11 +34,11 @@ app, your instructions, goals and approved notes go through the relay to [Groq](
 
 ## Build and run
 
-Needs JDK 17, the Android SDK (API 35), Gradle 8.9 or newer, and Python 3.11 or newer.
+Needs JDK 17 or newer, the Android SDK (API 35), and Python 3.11 or newer.
 
 ```powershell
 # App: tests and a debug APK
-gradle -p android :app:testDebugUnitTest :app:assembleDebug
+android\gradlew -p android :app:testDebugUnitTest :app:assembleDebug
 
 # Relay: only needed for pairing and AI answers
 python -m venv backend\.venv
@@ -63,7 +64,8 @@ notice when a limited app opens). It reads the name of the app in front, not wha
 |---|---|
 | `android/` | The app: Kotlin, Jetpack Compose, Room |
 | `backend/` | The relay: FastAPI, SQLite ([its README](backend/README.md)) |
-| `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [state of the work](docs/HANDOFF.md), [traps](docs/04_TRAPS.md) |
+| `training/` | The sorter that reads reasons on the phone, and its test sentences |
+| `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [state of the work](docs/STATUS.md), [traps](docs/04_TRAPS.md) |
 
 ## Known limits
 
@@ -71,5 +73,5 @@ notice when a limited app opens). It reads the name of the app in front, not wha
 - Setting the phone's date forward starts a new day for daily limits.
 - An app that keeps playing in picture-in-picture is not noticed until it is opened again.
 - Android may deliver a request from a friend late while the phone is asleep.
-- Tested on an Android 16 emulator, not yet on phones from different makers.
+- Tested on one phone (Nothing Phone 2a, Android 17) and an Android 16 emulator, not on other makers' phones.
 - Not a medical product.

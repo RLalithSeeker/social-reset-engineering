@@ -4,8 +4,8 @@ Version 2, December 2026. How it works: [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.m
 
 ## Checked
 
-Run on an Android 16 emulator against a local relay. The second phone was a script that speaks the
-real protocol, written separately from the app.
+Run on a Nothing Phone 2a (Android 17) and on an Android 16 emulator, against a local relay. The
+second phone was a script that speaks the real protocol, written separately from the app.
 
 | What | Result |
 |---|---|
@@ -19,11 +19,13 @@ real protocol, written separately from the app.
 | Answering a friend | Notification, request screen, signed grant accepted by the other side |
 | Focus | One stretch and Pomodoro with its break, ending early |
 | Emergency | Opens everything, and can be ended early |
+| Harder cases on the phone | One limit on two apps, switching apps within 150 ms, turning the phone, Accessibility or Usage access taken away, process killed during focus, damaged pairing link, no relay, first block after an update |
 | Text at 1.5x and a 360 dp wide screen | Main screens usable; some need scrolling |
 
 ## Not checked
 
-- Real phones, above all makers that stop background services.
+- Phones from other makers, above all those that stop background services.
+- On the phone: scanning a code with the camera, vibration, a restart, and days of normal use.
 - TalkBack from start to end.
 - A release build. It needs a relay address and a signing key.
 

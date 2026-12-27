@@ -99,7 +99,7 @@ class EdgeCases {
         SystemClock.sleep(1_500)
         picture("e03_question")
         assertTrue("Nonsense got a Pass", find(count("a_take_minutes", 10, 10), .5) == null)
-        say("I am bored")
+        say("bas aise hi, bore ho raha hu")
         SystemClock.sleep(2_500)
         picture("e03_hold")
         device.pressHome()
