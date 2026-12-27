@@ -141,7 +141,9 @@ class InsightsRepository(
         val first = broken.keys.minOrNull() ?: return { null }
         val today = today()
         val emergencies = passes.issuedBetween(first.epoch(), today.plusDays(1).epoch())
-            .filter { it.source == PassSource.EMERGENCY }.map { it.issuedAt.date() }.toSet()
+            .filter { it.source == PassSource.EMERGENCY }
+            .flatMap { pass -> generateSequence(pass.issuedAt.date()) { it.plusDays(1) }.takeWhile { it <= maxOf(pass.issuedAt, pass.expiresAt - 1).date() } }
+            .toSet()
         return { date ->
             if (date < first || date > today) null else broken[date] == false && date !in emergencies
         }

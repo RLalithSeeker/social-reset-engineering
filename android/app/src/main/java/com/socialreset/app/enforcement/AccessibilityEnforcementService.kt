@@ -33,6 +33,10 @@ class AccessibilityEnforcementService : AccessibilityService() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> monitor?.onScreen(false)
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> monitor?.onScreen(true)
+                Intent.ACTION_TIMEZONE_CHANGED -> scope.launch {
+                    container.value?.recountUsage()
+                    monitor?.check()
+                }
                 else -> monitor?.check()
             }
         }
@@ -56,7 +60,7 @@ class AccessibilityEnforcementService : AccessibilityService() {
             if (monitor != null) return@launch
             startMonitor(ready)
             // After a restart the app in front sends no event, so its Pass would never run out.
-            val front = ready.usageRepository.foreground() ?: return@launch
+            val front = ready.usageRepository.onScreen().firstOrNull() ?: return@launch
             monitor?.takeIf { it.current == null }?.onForeground(front)
         }
     }
@@ -67,6 +71,7 @@ class AccessibilityEnforcementService : AccessibilityService() {
             ownPackage = packageName,
             ignored = { it in container.packageCatalog.overlays() },
             evaluate = { container.enforcementController.evaluate(it) },
+            onScreen = { container.usageRepository.onScreen() },
             block = { decision ->
                 container.appScope.launch { container.enforcementController.recordBlocked(decision.app.packageName) }
                 startActivity(BlockOverlayActivity.intent(this, decision.app))
@@ -78,6 +83,7 @@ class AccessibilityEnforcementService : AccessibilityService() {
         )
         monitor = started
         started.follow(container.enforcementController.changes)
+        container.notifier.clearProtectionDisabled()
         container.onEnforcementAlive()
         early?.let(started::onForeground)
     }

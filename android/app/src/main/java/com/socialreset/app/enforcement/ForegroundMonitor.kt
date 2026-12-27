@@ -18,6 +18,8 @@ class ForegroundMonitor(
     /** Windows on top of an app that do not replace it: keyboards and system UI. */
     private val ignored: (String) -> Boolean,
     private val evaluate: suspend (String) -> Decision,
+    /** Everything on screen: in split screen a second app is open without being the latest. */
+    private val onScreen: suspend () -> List<String> = { emptyList() },
     private val block: (Decision.Block) -> Unit,
     /** The block screen did not come up; get the app out of the way some other way. */
     private val leave: () -> Unit,
@@ -57,7 +59,7 @@ class ForegroundMonitor(
         while (true) {
             evaluating = true
             val decision = try {
-                evaluate(app)
+                judge(app)
             } finally {
                 evaluating = false
             }
@@ -75,6 +77,18 @@ class ForegroundMonitor(
                 }
             }
         }
+    }
+
+    /** The first block among the visible apps, or else the soonest moment one of them can run out. */
+    private suspend fun judge(app: String): Decision {
+        var recheck: Long? = null
+        for (visible in listOf(app) + (onScreen() - app).filterNot { it == ownPackage || ignored(it) }) {
+            when (val decision = evaluate(visible)) {
+                is Decision.Block -> return decision
+                is Decision.Allow -> recheck = listOfNotNull(recheck, decision.recheckInSeconds).minOrNull()
+            }
+        }
+        return Decision.Allow(recheck)
     }
 
     private fun stop() {

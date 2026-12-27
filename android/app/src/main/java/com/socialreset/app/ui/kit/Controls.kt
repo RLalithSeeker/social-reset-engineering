@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -59,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -129,13 +132,25 @@ fun Chip(
 
 private val ChipShape = RoundedCornerShape(19.dp)
 
+/** [wrap] false: one line that scrolls sideways, off both edges of the page. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) = FlowRow(
-    modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) { content() }
+fun ChipRow(modifier: Modifier = Modifier, wrap: Boolean = true, content: @Composable () -> Unit) {
+    if (wrap) FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
+    else Row(
+        modifier.fillMaxWidth().layout { measurable, constraints ->
+            val margin = 20.dp.roundToPx()
+            val wide = constraints.maxWidth + 2 * margin
+            val placed = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+            layout(constraints.maxWidth, placed.height) { placed.place(-margin, 0) }
+        }.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        Arrangement.spacedBy(8.dp),
+    ) { content() }
+}
 
 @Composable
 fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {

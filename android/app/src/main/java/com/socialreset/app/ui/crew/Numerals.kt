@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -88,7 +89,7 @@ private fun NumberRow(
     }
     Canvas(
         modifier.then(if (fill) Modifier.fillMaxWidth() else Modifier.width(natural)).height(height * 1.12f).then(touch)
-            .clearAndSetSemantics { contentDescription = description }
+            .clearAndSetSemantics { contentDescription = description }.graphicsLayer { }
     ) {
         frame.longValue
         var tall = height.toPx()
@@ -98,7 +99,7 @@ private fun NumberRow(
             tall *= size.width / wide
             wide = size.width
         }
-        native { digits.draw(this, (size.width - wide) / 2, height.toPx(), tall, width, ink, MINOR, depth = height.toPx() * .055f, edge = edge) }
+        native { digits.draw(this, if (fill) 0f else (size.width - wide) / 2, height.toPx(), tall, width, ink, MINOR, depth = height.toPx() * .055f, edge = edge) }
     }
 }
 
@@ -117,6 +118,8 @@ fun PerchedNumber(
 ) {
     val digits = rememberDigits()
     val density = LocalDensity.current
+    // A short number does not fill the line, so it may be taller.
+    val height = if (text.length <= 3) height * 1.2f else height
     val keeper = height * 1.55f
     val unit = keeper / STAGE_H
     // The Keeper's body takes the lower two thirds of its stage.
@@ -137,7 +140,7 @@ fun PerchedNumber(
                 val width = digits.solve(room * .985f, tall, MINOR)
                 val wide = digits.measure(tall, width, MINOR)
                 val squeeze = if (wide > room) room / wide else 1f
-                ((room - wide * squeeze) / 2 + digits.centerOf(seat, tall, width, MINOR) * squeeze).toDp()
+                (digits.centerOf(seat, tall, width, MINOR) * squeeze).toDp()
             }
         }
         val across = unit * STAGE_W

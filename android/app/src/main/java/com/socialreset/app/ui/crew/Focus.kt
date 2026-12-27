@@ -9,11 +9,13 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -47,6 +50,7 @@ import com.socialreset.app.ui.theme.LocalField
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.capScale
 import com.socialreset.app.ui.theme.reducedMotion
+import com.socialreset.app.ui.theme.tnum
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
@@ -84,6 +88,10 @@ fun FocusLaunch(
     range: IntRange = 5..90,
     step: Int = 5,
     enabled: Boolean = true,
+    /** How far plus goes when a pull does not reach it. */
+    most: Int = range.last,
+    /** A second line under [text]. */
+    note: String? = null,
 ) {
     val calm = reducedMotion()
     val body = rememberBody(look, LocalField.current.dark)
@@ -104,7 +112,7 @@ fun FocusLaunch(
     BoxWithConstraints(modifier.fillMaxWidth().height(460.dp)) {
         val mid = maxWidth.value / 2
         val high = maxHeight.value
-        val floor = high - 84
+        val floor = high - 104
         val free = (floor * .38f).coerceAtMost(150f)
         val rest = floor - free - 14
         val reach = free - 30
@@ -158,7 +166,7 @@ fun FocusLaunch(
         val ink = LocalField.current.ink
         val red = Hue.red.toArgb()
         val edge = Hue.redLo.toArgb()
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }.graphicsLayer { }) {
             frame.longValue
             val d = density
             // The hill it all stands on. Wider than the page, so it runs off both sides.
@@ -255,19 +263,19 @@ fun FocusLaunch(
                 },
         )
         Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth(), Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 26.dp), Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
             RepeatButton(R.drawable.ic_minus, stringResource(R.string.a_less, label), minutes > range.first, large = false) {
                 haptics.play(Feel.Tick)
                 change(stepped(now, -1, step, range))
             }
-            Text(
-                text, Modifier.weight(1f, fill = false).clearAndSetSemantics { }, style = SrType.title.capScale(1.3f), color = ink,
-                textAlign = TextAlign.Center,
-            )
-            RepeatButton(R.drawable.ic_plus, stringResource(R.string.a_more, label), minutes < range.last, large = false) {
+            Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text, Modifier.clearAndSetSemantics { }, style = SrType.title.capScale(1.3f), color = ink, textAlign = TextAlign.Center)
+                if (note != null) Text(note, style = SrType.small.capScale(1.3f).tnum(), color = LocalField.current.inkSoft, textAlign = TextAlign.Center)
+            }
+            RepeatButton(R.drawable.ic_plus, stringResource(R.string.a_more, label), minutes < most, large = false) {
                 haptics.play(Feel.Tick)
-                change(stepped(now, 1, step, range))
+                change(stepped(now, 1, step, range.first..most))
             }
         }
     }

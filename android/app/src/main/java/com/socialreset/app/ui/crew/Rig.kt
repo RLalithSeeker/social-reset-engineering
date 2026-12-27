@@ -268,9 +268,17 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
             raised.to = seat
             if (seat > 0) jump(420f)
         }
-        scale.to = fits * when (pose) {
+        // The open shackle and the tail that counts stand higher than the shut one: the whole creature stays on its stage.
+        val room = when {
+            mode is TailMode.Lock && mode.open -> .88f
+            mode is TailMode.Progress && pose == Pose.Hold -> .78f
+            else -> 1f
+        }
+        scale.to = fits * room * when (pose) {
             Pose.SitOnItem -> .84f
             Pose.Climb -> .8f
+            // A shackle that waves stands straight up.
+            Pose.Wave -> if (look.bearing == Bearing.Arch) .86f else 1f
             else -> 1f
         }
         pin = if (pose == Pose.Climb) Pin(0f, -216f, hook = 13f, damp = .42f) else null
@@ -373,7 +381,7 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
     }
 
     /** Where the held thing sits, bent, without the pull on it. */
-    val itemRestY: Float get() = -look.h * .115f
+    val itemRestY: Float get() = -look.h * .15f
 
     fun step() {
         t += STEP

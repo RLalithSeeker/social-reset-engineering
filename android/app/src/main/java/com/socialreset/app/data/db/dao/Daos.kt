@@ -140,6 +140,9 @@ interface JournalDao {
     @Query("DELETE FROM holds WHERE packageName = :packageName")
     suspend fun clearHold(packageName: String)
 
+    @Query("DELETE FROM usage_days WHERE date >= :from")
+    suspend fun forgetUsage(from: String)
+
     @Query("SELECT * FROM protection_days")
     suspend fun protectionDays(): List<ProtectionDayEntity>
 

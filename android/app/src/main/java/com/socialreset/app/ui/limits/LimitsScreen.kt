@@ -129,7 +129,7 @@ fun LimitsScreen(
             }
             else -> {
                 if (state.limits.isNotEmpty()) {
-                    SectionTitle(stringResource(R.string.b_limits_daily))
+                    SectionTitle(stringResource(R.string.b_limits_daily), first = state.protection == Protection.ON)
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         state.limits.forEachIndexed { index, row ->
                             LimitCard(row, Modifier.arrive(index), { onEditLimit(row.id) }, { onSetEnabled(row.id, it) })
@@ -137,7 +137,7 @@ fun LimitsScreen(
                     }
                 }
                 if (state.schedules.isNotEmpty()) {
-                    SectionTitle(stringResource(R.string.b_limits_schedules))
+                    SectionTitle(stringResource(R.string.b_limits_schedules), first = state.protection == Protection.ON && state.limits.isEmpty())
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         state.schedules.forEachIndexed { index, row ->
                             ScheduleCard(
@@ -192,7 +192,7 @@ private fun ClosedNow(state: LimitsUiState, look: KeeperLook) {
     val closing = usedUp.size + state.schedules.count { it.status is ScheduleStatus.On }
     // Only a rule with one app says for certain which app is closed.
     val app = usedUp.firstOrNull { it.apps.size == 1 }?.apps?.single()
-    Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(
             if (closing == 0) stringResource(R.string.b_limits_closing_none) else pluralStringResource(R.plurals.b_limits_closing, closing, closing),
             Modifier.weight(1f), color = LocalField.current.ink, style = SrType.headlineSmall.capScale(1.2f),

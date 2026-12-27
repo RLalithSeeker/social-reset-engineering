@@ -75,9 +75,10 @@ import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.capScale
 import kotlinx.coroutines.delay
 
+/** [first]: it opens a sheet, which has its own room above. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier.padding(top = 32.dp, bottom = 12.dp).semantics { heading() }, color = LocalField.current.ink, style = SrType.headlineSmall)
+fun SectionTitle(text: String, modifier: Modifier = Modifier, first: Boolean = false) =
+    Text(text, modifier.padding(top = if (first) 4.dp else 32.dp, bottom = 12.dp).semantics { heading() }, color = LocalField.current.ink, style = SrType.headlineSmall)
 
 @Composable
 fun Headline(text: String, modifier: Modifier = Modifier) =

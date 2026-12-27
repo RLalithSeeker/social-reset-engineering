@@ -258,7 +258,7 @@ fun SrIconButton(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = if (!enabled) field.inkSoft else if (look == IconLook.Plain) field.ink else Dye.onStrong
+        val tint = if (!enabled) (if (look == IconLook.Plain) field.inkSoft else Dye.inkSoft) else if (look == IconLook.Plain) field.ink else Dye.onStrong
         Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
     }
 }

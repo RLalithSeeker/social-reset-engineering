@@ -34,6 +34,7 @@ import com.socialreset.app.ui.crew.Pose
 import com.socialreset.app.ui.crew.TailBar
 import com.socialreset.app.ui.crew.TailBarData
 import com.socialreset.app.ui.crew.TailBars
+import com.socialreset.app.ui.crew.TailCoil
 import com.socialreset.app.ui.crew.TailDays
 import com.socialreset.app.ui.crew.TailHours
 import com.socialreset.app.ui.crew.TailMode
@@ -58,8 +59,8 @@ import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.clockTime
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.durationText
+import com.socialreset.app.ui.kit.numeralText
 import com.socialreset.app.ui.kit.rememberDelayed
-import com.socialreset.app.ui.kit.totalText
 import com.socialreset.app.ui.limits.joinNames
 import com.socialreset.app.ui.people.shareText
 import com.socialreset.app.ui.theme.Field
@@ -70,6 +71,7 @@ import com.socialreset.app.ui.theme.tnum
 import com.socialreset.app.ui.today.KeeperMoment
 import com.socialreset.app.ui.today.rememberOwnLook
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 private fun AppContainer.insightsSource() = InsightsSource(
@@ -143,11 +145,22 @@ fun InsightsScreen(
             InsightsContent.NoAccess -> PrimaryButton(stringResource(R.string.b_fix_it), onFixPermissions, Modifier.fillMaxWidth())
             InsightsContent.Failed -> ReadFailed(onRetry)
             // One day of seven, and six to come.
-            is InsightsContent.TooEarly -> TailBars(
-                List(7) { TailBarData("", if (it == 0) 1L else null, if (it == 0) 1L else 0L, "") }, Modifier.clearAndSetSemantics { },
-            )
+            is InsightsContent.TooEarly -> FirstWeek((8 - ChronoUnit.DAYS.between(state.today, content.firstWeekOn).toInt()).coerceIn(1, 7))
             is InsightsContent.Ready -> if (content.report.totalSeconds > 0) ReportView(state, content.report, look, onOpenDay, onOpenRecap)
         }
+    }
+}
+
+@Composable
+private fun FirstWeek(day: Int) = Row(
+    Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(20.dp), Alignment.CenterVertically,
+) {
+    TailCoil(day, 7, Modifier.size(120.dp).clearAndSetSemantics { }) {
+        Text("$day", color = LocalField.current.ink, style = SrType.headline.capScale(1f))
+    }
+    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.b_first_week_day, day), color = LocalField.current.ink, style = SrType.headlineSmall.capScale(1.2f))
+        Small(stringResource(R.string.b_first_week_text))
     }
 }
 
@@ -171,7 +184,7 @@ private fun PeriodTotal(state: InsightsUiState, report: Report, look: KeeperLook
         )
     }
     PerchedNumber(
-        totalText(report.totalSeconds), look, Modifier.fillMaxWidth(), description = durationText(report.totalSeconds), state = keeper,
+        numeralText(report.totalSeconds), look, Modifier.fillMaxWidth(), description = durationText(report.totalSeconds), state = keeper,
     )
 }
 
@@ -255,7 +268,7 @@ private fun KeeperReports(text: String, look: KeeperLook) = Row(
     Modifier.fillMaxWidth().padding(top = 20.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
     KeeperThumb(look, Modifier.size(56.dp, 70.dp))
-    SpeechBubble(text, Modifier.weight(1f))
+    SpeechBubble(text, Modifier.weight(1f), beside = true)
 }
 
 /** How much of the time went into apps with a limit. [folded] shows it hour by hour instead of as a share. */
@@ -361,7 +374,7 @@ fun InsightsDayScreen(date: LocalDate, state: DayContent, look: KeeperLook, onRe
                 is DayContent.Ready -> {
                     Small(stringResource(R.string.b_screen_time))
                     val total = state.detail.totalSeconds
-                    PerchedNumber(totalText(total), look, Modifier.fillMaxWidth(), description = durationText(total))
+                    PerchedNumber(numeralText(total), look, Modifier.fillMaxWidth(), description = durationText(total))
                 }
             }
         },

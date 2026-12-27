@@ -67,9 +67,10 @@ class PassManager(
 
     suspend fun end(id: String) = dao.end(id, timeSource.wallClockSeconds())
 
+    /** Here [Pass.expiresAt] is the real end, also for one that was ended by hand. */
     suspend fun issuedBetween(fromEpochSeconds: Long, untilEpochSeconds: Long): List<Pass> =
         dao.issuedBetween(fromEpochSeconds, untilEpochSeconds)
-            .map { Pass(it.id, it.packageName, PassSource.valueOf(it.source), it.issuedAt, it.expiresAt) }
+            .map { Pass(it.id, it.packageName, PassSource.valueOf(it.source), it.issuedAt, minOf(it.expiresAt, it.endedAt ?: it.expiresAt)) }
 
     /** Closes rows that ran out, so the live query stays small. Consumed grants outlive their expiry. */
     suspend fun prune() {

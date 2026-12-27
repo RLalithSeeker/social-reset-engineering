@@ -13,10 +13,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.socialreset.app.ui.kit.BarIcons
@@ -73,12 +77,24 @@ private val SkyColors = longArrayOf(
     0xFF6FB9BF, 0xFFFFDFA6, 0xFFFFB85E,
     0xFF14606B, 0xFF6FA79E, 0xFFFFB48A,
     0xFF0C4C58, 0xFF2B7C82, 0xFFF2A188,
-    0xFF062E39, 0xFF0F5560, 0xFF4C8C8A,
+    0xFF062E39, 0xFF0F5560, 0xFF2E6C6E,
     0xFF03181F, 0xFF073540, 0xFF0F5A62,
 )
 
+/** The words of a running session end about here. */
+private const val WORDS = 216f
+
+/** From the lower edge up to the first of the buttons, with the fade above it. */
+private const val HANDS = 280f
+
 /** From here on the top of the sky is dark enough for light text. */
 private const val DUSK = .355f
+
+/** The lower edge of the sky stays bright much longer than its top. */
+private const val DARK_GROUND = .74f
+
+/** What the buttons at the lower edge of [FocusClimb] lie on. */
+val LocalClimbGround = compositionLocalOf { Field.Day }
 
 /** From day to space, one star a minute. The stars it leaves lit draw the lock. */
 @Composable
@@ -92,8 +108,13 @@ fun FocusClimb(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val share = if (done) 1f else unit(minutesDone / minutesTotal.coerceAtLeast(1))
-    val night = share > DUSK
-    CompositionLocalProvider(LocalField provides if (night) Field.Night else Field.Day) {
+    // A pause turns the light down, so the words turn light.
+    val dimmed = paused && !done
+    val night = share > DUSK || dimmed
+    CompositionLocalProvider(
+        LocalField provides if (night) Field.Night else Field.Day,
+        LocalClimbGround provides if (share > DARK_GROUND || dimmed) Field.Night else Field.Day,
+    ) {
         BarIcons(night)
         val body = rememberBody(look, night)
         val calm = reducedMotion()
@@ -106,13 +127,23 @@ fun FocusClimb(
             if (done) climb.finish()
         }
         LaunchedEffect(climb, minutesDone.toInt(), done) { if (minutesDone >= 1 || done) haptics.play(if (done) Feel.Success else Feel.Clack) }
-        val frame = rememberTicker(minutesDone.toInt(), paused, done) { climb.step() }
+        // The sky is its own picture on the GPU. It is painted again when the camera moves, and else only for its slow clouds.
+        val sky = remember { mutableIntStateOf(0) }
+        val frame = rememberTicker(minutesDone.toInt(), paused, done) {
+            climb.step()
+            if (climb.wantsSky()) sky.intValue++
+        }
         Box(modifier) {
-            Canvas(Modifier.matchParentSize().clearAndSetSemantics { }) {
+            Canvas(Modifier.matchParentSize().clearAndSetSemantics { }.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+                sky.intValue
+                climb.resize(size, density)
+                native { climb.drawSky(this) }
+                drawRect(GrainBrush)
+            }
+            Canvas(Modifier.matchParentSize().clearAndSetSemantics { }.graphicsLayer { }) {
                 frame.longValue
                 climb.resize(size, density)
                 native { climb.draw(this, body) }
-                drawRect(GrainBrush)
             }
             content()
         }
@@ -228,11 +259,12 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         if (finished >= 0) {
             finished += STEP
             camX.to = 0f
-            camY.to = -84 * scale
-            zoom.to = min(w * .82f / (232 * scale), h * .46f / (350 * scale))
-            rig.scale.to = .66f
+            // Under the words, over the Keeper, and both of them over the buttons.
+            zoom.to = min(w * .82f / (232 * scale), h * .30f / (350 * scale))
+            camY.to = -84 * scale - h * .03f / zoom.to
+            rig.scale.to = .58f
             rig.x.to = w / 2
-            rig.y.to = h * .80f
+            rig.y.to = h * .725f
             if (finished > 1.6f && finished - STEP <= 1.6f) rig.jump(520f)
         } else {
             // Behind by many minutes after the screen was off: go there without swinging through all of them.
@@ -300,7 +332,17 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         rig.gazeY = if (q > 0) -.9f else Float.NaN
     }
 
-    fun draw(canvas: Canvas, body: Body?) {
+    private var sinceSky = 0
+
+    /** True when the sky has to be painted again: each step while the camera moves, about 15 times a second when it rests. */
+    fun wantsSky(): Boolean {
+        val moves = abs(camX.speed) + abs(camY.speed) > 3 || abs(zoom.speed) > .002f || finished in 0f..2f
+        if (!moves && ++sinceSky < 8) return false
+        sinceSky = 0
+        return true
+    }
+
+    fun drawSky(canvas: Canvas) {
         canvas.scale(px, px)
         paintSky(canvas)
         val dark = smooth(.42f, .8f, share)
@@ -316,9 +358,13 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         }
         val clouds = 1 - smooth(.24f, .42f, share)
         if (clouds > .02f) sky.clouds(canvas, w, h, t, 4, clouds, camX.v, camY.v)
-        world(canvas, dark)
+    }
+
+    fun draw(canvas: Canvas, body: Body?) {
+        canvas.scale(px, px)
+        world(canvas, smooth(.42f, .8f, share))
         if (dim.v > .01f) {
-            fill.color = fade(nightColor, .55f * dim.v)
+            fill.color = fade(nightColor, .72f * dim.v)
             canvas.drawRect(0f, 0f, w, h, fill)
         }
         if (finished < 0) bigStar(canvas, pin.x, pin.y, 20 * glow.v)
@@ -328,8 +374,8 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
     /** Sun by day, moon by night. */
     private fun light(canvas: Canvas, dark: Float) {
         val away = if (finished >= 0) easeOut(finished / 1.4f) else 0f
-        val x = w * .77f + 40 * away
-        val y = h * .29f - 70 * away
+        val x = w * .77f + 90 * away
+        val y = h * .29f - 165 * away
         fill.shader = null
         fill.color = fade(bright, .12f)
         canvas.drawCircle(x, y, 108f, fill)
@@ -358,6 +404,22 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         canvas.drawRect(0f, 0f, w, h, skyPaint)
     }
 
+    private val threads = arrayOfNulls<Pair<Int, Shader>>(2)
+
+    /** [color] that goes out where the words and the buttons begin. While the drawing is shown there is nothing to spare. */
+    private fun under(color: Int): Shader {
+        val key = if (finished >= 0) color + 1 else color
+        threads.firstOrNull { it?.first == key }?.let { return it.second }
+        val out = if (finished >= 0) color else fade(color, 0f)
+        val made = LinearGradient(
+            0f, 0f, 0f, h, intArrayOf(out, color, color, out),
+            floatArrayOf((WORDS - 40) / h, (WORDS + 10) / h, (h - HANDS) / h, (h - HANDS + 50) / h), Shader.TileMode.CLAMP,
+        )
+        threads[0] = threads[1]
+        threads[1] = key to made
+        return made
+    }
+
     private fun world(canvas: Canvas, dark: Float) {
         val last = if (finished >= 0) count - 1 else at
         val small = if (finished >= 0) lerp(1f, .6f, easeOut(finished / 1.5f)) else 1f
@@ -366,25 +428,31 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
             path.moveTo(screenX(starX(0)), screenY(starY(0)))
             for (i in 1..last) path.lineTo(screenX(starX(i)), screenY(starY(i)))
             if (finished > .7f) path.close()
-            line.color = fade(bright, .25f * dark)
+            // The shader has the colour; the paint must not take any of it away.
+            line.color = -1
+            line.shader = under(fade(bright, .25f * dark))
             line.strokeWidth = 10 * small
-            canvas.drawPath(path, line)
+            if (dark > .01f) canvas.drawPath(path, line)
             // By day a pale line would drown in the sky: it is dark first and turns to light with the dusk.
-            line.color = mix(teal, bright, smooth(.1f, .5f, dark))
+            line.shader = under(mix(teal, bright, smooth(.1f, .5f, dark)))
             line.strokeWidth = 3f
             canvas.drawPath(path, line)
+            line.shader = null
         }
         for (i in 0 until count) {
             val x = screenX(starX(i))
             val y = screenY(starY(i))
             if (x < -50 || x > w + 50 || y < -50 || y > h + 50) continue
+            // Behind the words and the buttons there is only sky.
+            val seen = if (finished >= 0) 1f else smooth(WORDS - 40, WORDS + 10, y) * (1 - smooth(h - HANDS, h - HANDS + 50, y))
+            if (seen <= .02f) continue
             val on = i <= last
             val r = (if (on) 16 else 11) * small * (1 + if (calm) 0f else .06f * sin(t * 2.4f + i))
             canvas.save()
             canvas.translate(x, y)
             canvas.scale(r, r)
             if (on) {
-                fill.color = -1
+                fill.color = fade(-1, seen)
                 fill.shader = halo
                 canvas.save()
                 canvas.scale(3.4f, 3.4f)
@@ -393,10 +461,10 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
             }
             canvas.rotate(i * 40f + t * 3)
             fill.shader = if (on) lit else null
-            fill.color = if (on) -1 else fade(cream, .5f)
+            fill.color = if (on) fade(-1, seen) else fade(cream, .5f * seen)
             canvas.drawPath(star, fill)
             fill.shader = null
-            line.color = if (on) fade(amber, 1 - dark) else mix(teal, cream, dark)
+            line.color = if (on) fade(amber, (1 - dark) * seen) else fade(mix(teal, cream, dark), seen)
             line.strokeWidth = .12f
             canvas.drawPath(star, line)
             canvas.restore()

@@ -79,7 +79,7 @@ fun EmergencyScreen(
         field = Field.People,
         hero = {
             Keeper(
-                look, Modifier.align(Alignment.CenterHorizontally).size(136.dp, 170.dp), Pose.Sit, Mood.Calm, TailMode.Lock(open = true),
+                look, Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp, bottom = 14.dp).size(136.dp, 170.dp), Pose.Sit, Mood.Calm, TailMode.Lock(open = true),
                 description = stringResource(R.string.a_keeper_open),
             )
         },

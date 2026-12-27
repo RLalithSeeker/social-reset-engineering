@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -34,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
@@ -55,6 +57,7 @@ import com.socialreset.app.ui.checkin.CareHands
 import com.socialreset.app.ui.checkin.OfferHands
 import com.socialreset.app.ui.checkin.TalkHands
 import com.socialreset.app.ui.checkin.TalkWords
+import com.socialreset.app.ui.crew.HAND_FLOOR
 import com.socialreset.app.ui.crew.HandOver
 import com.socialreset.app.ui.crew.Keeper
 import com.socialreset.app.ui.crew.KeeperState
@@ -66,6 +69,7 @@ import com.socialreset.app.ui.crew.SceneKind
 import com.socialreset.app.ui.crew.TailMode
 import com.socialreset.app.ui.crew.TailSpinner
 import com.socialreset.app.ui.crew.TailWindow
+import com.socialreset.app.ui.crew.handUnit
 import com.socialreset.app.ui.crew.look
 import com.socialreset.app.ui.crew.peerLook
 import com.socialreset.app.ui.crew.rememberAppItem
@@ -85,6 +89,7 @@ import com.socialreset.app.ui.kit.SoftButton
 import com.socialreset.app.ui.kit.SrSheet
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
+import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.clockTime
 import com.socialreset.app.ui.kit.countdownText
 import com.socialreset.app.ui.kit.durationText
@@ -97,9 +102,9 @@ import com.socialreset.app.ui.theme.LocalField
 import com.socialreset.app.ui.theme.Springs
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.tnum
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 /** Everything the block screen can ask for. The first group leaves it. */
 class BlockActions(
@@ -257,24 +262,17 @@ private fun Request.person(): Person? = when (this) {
 
 // ---- The creatures
 
-/** The minutes a pass is worth, as the door shows them. */
-private fun BlockUi.passMinutes(): Int? = when (door) {
-    is Door.Slipped -> door.pass.minutes()
-    is Door.Vouched -> door.pass.minutes()
-    else -> chat?.offer
-}
-
 private fun Pass.minutes(): Int = ((expiresAt - issuedAt + 30) / 60).toInt()
 
 @Composable
 private fun Creatures(moment: Moment, ui: BlockUi, keeper: KeeperState, actions: BlockActions) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val giving = moment == Moment.Slipped || moment == Moment.Vouched
-    val minutes = ui.passMinutes()
-    if (moment.scene == SceneKind.Pass && minutes != null) {
-        // The minutes stand behind the Keeper as large as the room allows. The words say them too.
+    val minutes = ui.chat?.offer
+    if (moment == Moment.Offer && minutes != null) {
+        // The minutes on the table stand next to the Keeper. The words below say them too.
         Numerals(
-            "$minutes", Modifier.align(Alignment.Center).widthIn(max = 420.dp).fillMaxWidth().padding(horizontal = 24.dp).clearAndSetSemantics { },
-            height = 200.dp, color = Hue.goldLo,
+            "$minutes", Modifier.align(BiasAlignment(1f, .55f)).padding(end = 24.dp).width(maxWidth * .38f).arrive(2).clearAndSetSemantics { },
+            height = (maxHeight * .5f).coerceIn(72.dp, 150.dp), color = Hue.red,
         )
     }
     // The Keeper first goes to the place where HandOver draws it. Then the two change over, and nothing jumps.
@@ -290,7 +288,7 @@ private fun Creatures(moment: Moment, ui: BlockUi, keeper: KeeperState, actions:
             caption = stringResource(R.string.a_pull_it_down), state = keeper,
         )
     } else {
-        Guard(moment, ui, keeper, if (giving) minOf(maxHeight / 380, maxWidth / 300) else null, maxHeight)
+        Guard(moment, ui, keeper, if (giving) handUnit(maxWidth, maxHeight) else null, maxHeight)
     }
     when (moment) {
         Moment.Waiting -> TailSpinner(
@@ -314,9 +312,14 @@ private fun Creatures(moment: Moment, ui: BlockUi, keeper: KeeperState, actions:
     }
 }
 
-/** HandOver draws on a stage of its own: the feet stand 236 units below its top, a creature is 238 units tall. */
-private const val HAND_FLOOR = 236f
+/** A creature with its tail is 238 units tall, on the stage of HandOver too. */
 private const val CREATURE = 238f
+
+/** What hangs from the paws ends above the first button. */
+private val UnderFoot: Dp = 22.dp
+
+/** The open tail stands higher than the closed one; the tip of the speech bubble ends above it. */
+private val UnderBubble: Dp = 30.dp
 
 /** Two creatures share the width. */
 private val COMPANY: Dp = 190.dp
@@ -374,17 +377,17 @@ private fun Guard(moment: Moment, ui: BlockUi, keeper: KeeperState, handUnit: Dp
     }
 
     val company = moment == Moment.Waiting || moment == Moment.Declined
-    val aside by animateFloatAsState(if (company) -.5f else 0f, Springs.settle(), label = "aside")
+    val aside by animateFloatAsState(if (company) -.5f else if (moment == Moment.Offer) -.40f else 0f, Springs.settle(), label = "aside")
     val tallest by animateDpAsState(
-        if (handUnit != null) handUnit * CREATURE else if (company) COMPANY else 268.dp, Springs.settle(), label = "size",
+        if (handUnit != null) handUnit * CREATURE else if (company) COMPANY else 330.dp, Springs.settle(), label = "size",
     )
-    val lift by animateDpAsState(if (handUnit != null) high - handUnit * (HAND_FLOOR + 8f) else 0.dp, Springs.settle(), label = "lift")
+    val lift by animateDpAsState(if (handUnit != null) high - handUnit * (HAND_FLOOR + 8f) else if (moment == Moment.Held) 2.dp else UnderFoot, Springs.settle(), label = "lift")
     val holdSeconds = KeeperPolicy.holdSeconds(ui.keeper.strictness).coerceAtLeast(ui.holdLeft)
     val focus = (ui.door as? Door.Closed)?.cause as? BlockCause.InFocus
     Box(Modifier.fillMaxSize()) {
         Keeper(
             ui.keeper.personality.look,
-            Modifier.align(Alignment.BottomCenter).standing(tallest).graphicsLayer {
+            Modifier.align(Alignment.BottomCenter).padding(top = if (handUnit != null) 0.dp else UnderFoot + if (moment == Moment.Offer || ui.focusTick != null) UnderBubble else 8.dp).standing(tallest).graphicsLayer {
                 alpha = if (here) 1f else 0f
                 translationX = aside * size.width
                 translationY = -above.value * size.height * 2.2f - lift.toPx()
@@ -625,17 +628,17 @@ private fun ColumnScope.FocusHands(ui: BlockUi, actions: BlockActions, onAsk: ()
 
 /** The two other ways, side by side and never hidden. */
 @Composable
-internal fun AskOrEmergency(ui: BlockUi, actions: BlockActions, onAsk: () -> Unit) = ButtonPair(
-    first = { AskButton(ui, onAsk, actions.onOpenPeople, it) },
+internal fun AskOrEmergency(ui: BlockUi, actions: BlockActions, onAsk: () -> Unit, brief: Boolean = false) = ButtonPair(
+    first = { AskButton(ui, onAsk, actions.onOpenPeople, it, brief) },
     second = { EmergencyQuiet(it, actions.onEmergency) },
 )
 
 /** Ask, or say that nobody is paired. */
 @Composable
-private fun AskButton(ui: BlockUi, onAsk: () -> Unit, onPair: () -> Unit, modifier: Modifier) {
+private fun AskButton(ui: BlockUi, onAsk: () -> Unit, onPair: () -> Unit, modifier: Modifier, brief: Boolean) {
     val sending = ui.asking as? Asking.Sending
     when {
-        ui.people.isEmpty() -> QuietButton(stringResource(R.string.a_pair_for_next_time), onPair, modifier)
+        ui.people.isEmpty() -> QuietButton(stringResource(if (brief) R.string.a_pair_short else R.string.a_pair_for_next_time), onPair, modifier)
         sending != null -> PersonButton(stringResource(R.string.a_asking, sending.person.name), {}, modifier, loading = true)
         else -> PersonButton(
             ui.people.singleOrNull()?.let { stringResource(R.string.a_ask_name, it.name) } ?: stringResource(R.string.a_ask_person),

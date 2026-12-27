@@ -4,6 +4,7 @@ import com.socialreset.app.core.logging.Log
 import com.socialreset.app.network.KeeperApi
 import com.socialreset.app.network.RelayAuth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the AI said. Everything in it is a suggestion except [intent], and that only picks a table row. */
 data class KeeperReply(
@@ -54,11 +55,16 @@ class RemoteKeeper(
     private val auth: RelayAuth,
 ) {
     suspend fun reply(prompt: KeeperPrompt): KeeperReply? = if (prompt.profile.cloud != true) null else try {
-        auth.call { token -> api.keeperReply(token, prompt.toBody()) }.takeIf { it.reply.isNotBlank() }
+        withTimeoutOrNull(MAX_WAIT_MILLIS) { auth.call { token -> api.keeperReply(token, prompt.toBody()) } }?.takeIf { it.reply.isNotBlank() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.w("Keeper is offline", e)
         null
+    }
+
+    private companion object {
+        /** Signing in to the relay included: someone is waiting. */
+        const val MAX_WAIT_MILLIS = 10_000L
     }
 }

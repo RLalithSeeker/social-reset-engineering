@@ -55,7 +55,6 @@
     <string name="a_no_reading_text">Minutes are not being counted, so daily limits will not close anything.</string>
     <string name="a_screen_time_today">Screen time today</string>
     <string name="a_min_left_label">min left</string>
-    <string name="a_so_far">So far today</string>
     <string name="a_less_than_usual">%1$s less than your usual %2$s</string>
     <string name="a_more_than_usual">%1$s more than your usual %2$s</string>
     <string name="a_same_as_usual">The same as your usual %1$s</string>
@@ -75,7 +74,8 @@
     <string name="a_tonight">Tonight</string>
     <string name="a_next_schedule">Next schedule</string>
     <string name="a_starts_in">Starts in %1$s</string>
-    <string name="a_kept_days">Kept days</string>
+    <string name="a_day_one">Your first band is waiting</string>
+    <string name="a_day_one_text">A day earns one when protection stays on and no Emergency pass is used.</string>
     <string name="a_cut_day">%1$s was cut by an Emergency pass. The days before it still happened.</string>
     <string name="a_cut_today">Today was cut by an Emergency pass. The days before it still happened.</string>
     <string name="a_read_week">Read your week</string>
@@ -113,6 +113,7 @@
     <string name="a_ask_who">Who do you want to ask?</string>
     <string name="a_ask_who_text">They see that you want %1$s, and nothing else.</string>
     <string name="a_pair_for_next_time">Pair with someone for next time</string>
+    <string name="a_pair_short">Pair with someone</string>
     <string name="a_back_to_focus">Back to focus</string>
     <string name="a_end_session_early">End session early</string>
     <string name="a_request_expired">%1$s did not answer in time.</string>

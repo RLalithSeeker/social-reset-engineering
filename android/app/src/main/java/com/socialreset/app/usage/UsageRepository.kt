@@ -17,8 +17,8 @@ interface UsageRepository {
     /** Per package, since local midnight. Without access: only what was saved earlier today. */
     suspend fun todaySeconds(): Map<String, Long>
 
-    /** The package on screen right now, or null when that is unknown. */
-    suspend fun foreground(): String?
+    /** The packages on screen right now, the latest first; more than one in split screen. Empty when unknown. */
+    suspend fun onScreen(): List<String>
 
     /** One entry per date that has data; dates without any are missing. */
     suspend fun dailySeconds(from: LocalDate, toInclusive: LocalDate): Map<LocalDate, Map<String, Long>>
@@ -41,13 +41,13 @@ class UsageRepositoryImpl(
 
     override suspend fun todaySeconds(): Map<String, Long> = today().let { dailySeconds(it, it)[it].orEmpty() }
 
-    override suspend fun foreground(): String? {
-        if (!source.hasAccess()) return null
+    override suspend fun onScreen(): List<String> {
+        if (!source.hasAccess()) return emptyList()
         return withContext(io) {
             val end = timeSource.wallClockSeconds() * 1000
             val start = end - LOOKBACK_MILLIS
             UsageFolder.fold(source.events(start, end), start, end)
-                .filter { it.toMillis == end }.maxByOrNull { it.fromMillis }?.packageName
+                .filter { it.toMillis == end }.sortedByDescending { it.fromMillis }.map { it.packageName }.distinct()
         }
     }
 
@@ -72,6 +72,13 @@ class UsageRepositoryImpl(
         journal.saveUsage(
             days.flatMap { (date, apps) -> apps.map { UsageDayEntity(date.toString(), it.key, it.value) } }
         )
+    }
+
+    /** The days begin at other moments in a new time zone, so what was saved in the old one is counted again. */
+    suspend fun recount() {
+        if (!source.hasAccess()) return
+        journal.forgetUsage(today().minusDays(EVENT_RETENTION_DAYS).toString())
+        save()
     }
 
     private suspend fun read(from: LocalDate, to: LocalDate): Map<LocalDate, Map<String, Long>> {

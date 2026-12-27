@@ -16,10 +16,10 @@ import com.socialreset.app.ui.theme.reducedMotion
 /**
  * Runs [onStep] 120 times a second of shown time while the screen is resumed and [running]. Read the result in the draw phase:
  * it changes once per frame and only redraws. With reduced motion it runs [CALM_SECONDS] after each change of a key, then rests;
- * [restless] keeps it awake, for as long as a finger is down.
+ * [restless] keeps it awake, for as long as a finger is down. Slow things redraw only every [everyMillis].
  */
 @Composable
-internal fun rememberTicker(vararg keys: Any?, running: Boolean = true, restless: Boolean = false, onStep: () -> Unit): LongState {
+internal fun rememberTicker(vararg keys: Any?, running: Boolean = true, restless: Boolean = false, everyMillis: Int = 0, onStep: () -> Unit): LongState {
     val frame = remember { mutableLongStateOf(0L) }
     val owner = LocalLifecycleOwner.current
     val calm = reducedMotion()
@@ -30,6 +30,7 @@ internal fun rememberTicker(vararg keys: Any?, running: Boolean = true, restless
             var last = -1L
             var rest = 0f
             var shown = 0f
+            var drawn = 0L
             while (!calm || restless || shown < CALM_SECONDS) {
                 withInfiniteAnimationFrameNanos { now ->
                     // A long pause is not caught up: at most five steps for one frame.
@@ -41,7 +42,11 @@ internal fun rememberTicker(vararg keys: Any?, running: Boolean = true, restless
                         step()
                         rest -= STEP
                     }
-                    frame.longValue = now
+                    // Half a frame of slack, so 33 ms means every second frame and not every third.
+                    if (now - drawn >= everyMillis * 1_000_000L - 8_000_000L) {
+                        drawn = now
+                        frame.longValue = now
+                    }
                 }
             }
         }

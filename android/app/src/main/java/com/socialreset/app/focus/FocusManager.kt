@@ -41,12 +41,9 @@ class FocusManager(
 
     private val mutex = Mutex()
 
-    /** Restores a running session after a process start. */
-    suspend fun load() {
-        mutex.withLock {
-            if (_current.value == null) _current.value = dao.open()?.let { runCatching { it.toDomain() }.getOrNull() }
-        }
-        settle()
+    /** Restores the session after a process start. One that ended meanwhile is left for [settle], whose caller tells the user. */
+    suspend fun load() = mutex.withLock {
+        if (_current.value == null) _current.value = dao.open()?.let { runCatching { it.toDomain() }.getOrNull() }
     }
 
     fun tick(session: FocusSession): FocusTick =

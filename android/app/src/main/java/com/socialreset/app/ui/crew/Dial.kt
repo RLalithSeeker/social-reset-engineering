@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.socialreset.app.R
 import com.socialreset.app.ui.kit.Feel
@@ -66,7 +65,10 @@ internal fun stepped(value: Int, by: Int, step: Int, range: IntRange): Int {
 /** The nearest step of [range]. The ends count as steps too. */
 internal fun snapped(value: Float, step: Int, range: IntRange): Int = ((value / step).roundToInt() * step).coerceIn(range)
 
-/** How long the tail is, is how long the limit is. Pull it, or use the buttons. One band is one step. */
+/**
+ * How long the tail is, is how long the limit is. Pull it, or use the buttons. One band is one step. The number stands on its
+ * words and grows with the tail; [corner] is the free place above it, for what the limit is about.
+ */
 @Composable
 fun TailDial(
     minutes: Int,
@@ -79,6 +81,7 @@ fun TailDial(
     step: Int = 5,
     usualMinutes: Int? = null,
     usualLabel: String? = null,
+    corner: @Composable () -> Unit = {},
 ) {
     val calm = reducedMotion()
     val body = rememberBody(look, LocalField.current.dark)
@@ -94,8 +97,8 @@ fun TailDial(
     BoxWithConstraints(modifier.fillMaxWidth().height(460.dp)) {
         val wide = maxWidth.value
         val high = maxHeight.value
-        // 48dp from the edge of the screen even when the page adds nothing.
-        val tailX = wide - 60
+        // Far from the edge of the screen, and with room for the mark of the usual time on its right.
+        val tailX = wide - 78
         val ledge = 134f
         val top = ledge + 14
         val perMinute = (high - top - 34) / range.last
@@ -145,12 +148,13 @@ fun TailDial(
         // Marks and hours keep their distance however long the range is.
         val mark = listOf(15, 30, 60, 120).firstOrNull { it * perMinute >= 13 } ?: 240
         val hours = listOf(1, 2, 3, 4, 6).firstOrNull { it * 60 * perMinute >= 30 } ?: 12
-        // The number is as tall as the tail is long, and wide enough for its column.
-        val room = scaleRight - 44
-        val least = 56f
-        val most = high - top - 62
-        fun numberHeight() = (length.v * perMinute + over[0]).coerceIn(least, most)
-        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
+        // From the bottom up: buttons, words, and on them the number. Even a small one is the biggest thing here.
+        val room = scaleRight - 58
+        val stand = high - 48 - 16 - 30 - 12
+        val most = (stand - 84).coerceAtLeast(120f)
+        val least = (most * .62f).coerceAtMost(168f)
+        fun numberHeight() = lerp(least, most, unit((length.v + over[0] / perMinute) / range.last))
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }.graphicsLayer { }) {
             frame.longValue
             val d = density.density
             fun hour(minute: Int) = (top + minute * perMinute) * d
@@ -162,7 +166,7 @@ fun TailDial(
                 )
             }
             if (usualMinutes != null && usualMinutes in 1..range.last) {
-                val x = (tailX + 24) * d
+                val x = (tailX + 25) * d
                 val y = hour(usualMinutes)
                 val notch = Path().apply {
                     moveTo(x, y)
@@ -185,7 +189,7 @@ fun TailDial(
                     stretch = full / tall
                     width = 50f
                 } else width = digits.solve(room, full)
-                digits.draw(this, 0f, top + full, tall, width, red, stretch = stretch, depth = 5f, edge = edge)
+                digits.draw(this, 0f, stand, tall, width, red, stretch = stretch, depth = 5f, edge = edge)
             }
             drawRoundRect(
                 Brush.verticalGradient(listOf(Hue.goldHi, Hue.goldLo), (ledge - 4) * d, (ledge + 12) * d), Offset((tailX - 58) * d, (ledge - 4) * d),
@@ -205,32 +209,28 @@ fun TailDial(
             Modifier.offset(x = (scaleRight - 58).dp, y = (top + hour * 60 * perMinute - 11).dp).width(40.dp).clearAndSetSemantics { },
             style = SrType.small.capScale(1f), color = ink, textAlign = TextAlign.End, maxLines = 1,
         )
-        Column(Modifier.width((tailX - 70).coerceAtLeast(120f).dp), Arrangement.spacedBy(8.dp)) {
-            if (usualLabel != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.width(11.dp).height(14.dp)) {
-                    drawPath(Path().apply { moveTo(0f, size.height / 2); lineTo(size.width, 0f); lineTo(size.width, size.height); close() }, Hue.teal)
-                }
-                Text(usualLabel, style = SrType.small, color = Dye.indigo)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                RepeatButton(R.drawable.ic_minus, stringResource(R.string.a_less, label), minutes > range.first, large = false) {
-                    haptics.play(Feel.Tick)
-                    change(stepped(now, -1, step, range))
-                }
-                RepeatButton(R.drawable.ic_plus, stringResource(R.string.a_more, label), minutes < range.last, large = false) {
-                    haptics.play(Feel.Tick)
-                    change(stepped(now, 1, step, range))
-                }
-            }
-        }
+        if (usualMinutes != null && usualMinutes in 1..range.last) Text(
+            stringResource(R.string.b_limit_usual_mark),
+            // Next to its notch, but never under the ledge.
+            Modifier.offset(x = (tailX + 40).dp, y = (top + usualMinutes * perMinute - 15).coerceIn(ledge + 14, high - 34).dp).width(52.dp)
+                .semantics { usualLabel?.let { contentDescription = it } },
+            style = SrType.nav.capScale(1f), color = Dye.indigo, maxLines = 2,
+        )
+        Box(Modifier.width((tailX - 74).coerceAtLeast(110f).dp)) { corner() }
         Text(
-            text,
-            Modifier.offset {
-                frame.longValue
-                IntOffset(0, ((top + numberHeight() + 14) * this.density).roundToInt())
-            }.width((scaleRight - 44).dp).clearAndSetSemantics { },
+            text, Modifier.offset(y = (stand + 12).dp).width((scaleRight - 44).dp).clearAndSetSemantics { },
             style = SrType.title.capScale(1.2f), color = ink, maxLines = 1,
         )
+        Row(Modifier.offset(y = (high - 48).dp), Arrangement.spacedBy(10.dp)) {
+            RepeatButton(R.drawable.ic_minus, stringResource(R.string.a_less, label), minutes > range.first, large = false) {
+                haptics.play(Feel.Tick)
+                change(stepped(now, -1, step, range))
+            }
+            RepeatButton(R.drawable.ic_plus, stringResource(R.string.a_more, label), minutes < range.last, large = false) {
+                haptics.play(Feel.Tick)
+                change(stepped(now, 1, step, range))
+            }
+        }
         Box(
             Modifier.offset(x = (tailX - 32).dp, y = (top - 12).dp).width(64.dp).height((high - top + 12).dp)
                 .systemGestureExclusion()

@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,7 +133,7 @@ internal fun AppPickList(
     val skeletons = rememberDelayed(state.loading)
     val searchLabel = stringResource(R.string.b_picker_search)
     val loadingLabel = stringResource(R.string.b_picker_loading)
-    LazyColumn(modifier.fillMaxWidth()) {
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 32.dp)) {
         if (header != null) item(key = "header") { header() }
         item(key = "search") {
             SrTextField(

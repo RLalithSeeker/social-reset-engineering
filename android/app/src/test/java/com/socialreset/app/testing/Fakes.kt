@@ -64,7 +64,7 @@ class FakeRules(vararg rules: Rule) : RuleRepository {
 
 class FakeUsage(var today: Map<String, Long> = emptyMap(), var days: Map<LocalDate, Map<String, Long>> = emptyMap()) : UsageRepository {
     override fun hasAccess() = true
-    override suspend fun foreground(): String? = null
+    override suspend fun onScreen(): List<String> = emptyList()
     override suspend fun todaySeconds() = today
     override suspend fun dailySeconds(from: LocalDate, toInclusive: LocalDate) = days.filterKeys { it in from..toInclusive }
 }

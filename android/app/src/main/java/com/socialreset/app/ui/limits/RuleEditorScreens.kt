@@ -67,7 +67,7 @@ import com.socialreset.app.ui.kit.SwitchRow
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.durationText
 import com.socialreset.app.ui.kit.minuteOfDayText
-import com.socialreset.app.ui.kit.totalText
+import com.socialreset.app.ui.kit.numeralText
 import com.socialreset.app.ui.kit.travels
 import com.socialreset.app.ui.theme.Dye
 import com.socialreset.app.ui.theme.Field
@@ -143,6 +143,9 @@ fun RuleEditorScreen(
         if (state.refusals > 0) state.problems.minOrNull()?.let { anchors.getValue(it).bringIntoView() }
     }
     val draft = state.draft
+    // Longer than the tail: null until the draft is there to tell.
+    var chosenLong by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val long = chosenLong ?: ((draft?.minutes ?: 0) > DIAL_MINUTES)
     PageScreen(
         title = stringResource(if (isLimit) R.string.b_limit else R.string.b_schedule),
         onBack = onBack,
@@ -177,23 +180,27 @@ fun RuleEditorScreen(
         },
         hero = {
             if (draft != null) {
-                Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.NO_APPS))) {
-                    RuleHeader(draft, DraftProblem.NO_APPS in state.problems, onPickApps)
+                val header = @Composable {
+                    Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.NO_APPS))) {
+                        RuleHeader(draft, DraftProblem.NO_APPS in state.problems, onPickApps)
+                    }
                 }
                 if (isLimit) {
-                    MinutesDial(draft, look, usualMinutes, onEdit)
+                    MinutesDial(draft, look, usualMinutes, long, onEdit, header)
                 } else {
+                    header()
                     val seconds = Math.floorMod(draft.endMinute - draft.startMinute, RuleDraft.MAX_MINUTES) * 60L
-                    Small(stringResource(R.string.b_schedule_closed_for), Modifier.padding(top = 12.dp))
+                    Spacer(Modifier.height(20.dp))
                     PerchedNumber(
-                        totalText(seconds), look, Modifier.fillMaxWidth(), description = durationText(seconds), asleep = draft.isOvernight,
+                        numeralText(seconds), look, Modifier.fillMaxWidth(), description = durationText(seconds), asleep = draft.isOvernight,
                     )
                 }
             }
         },
     ) {
         if (draft == null) return@PageScreen
-        if (!isLimit) {
+        if (isLimit) MinuteChips(draft, long, { chosenLong = it }, onEdit)
+        else {
             Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.EMPTY_WINDOW))) {
                 WindowSection(draft, onEdit)
             }
@@ -261,42 +268,49 @@ private fun RuleHeader(draft: RuleDraft, missing: Boolean, onPickApps: () -> Uni
 private const val DIAL_MINUTES = 180
 
 @Composable
-private fun MinutesDial(draft: RuleDraft, look: KeeperLook, usualMinutes: Int?, onEdit: (RuleDraft.() -> RuleDraft) -> Unit) {
-    var long by rememberSaveable { mutableStateOf(draft.minutes > DIAL_MINUTES) }
+private fun MinutesDial(
+    draft: RuleDraft, look: KeeperLook, usualMinutes: Int?, long: Boolean, onEdit: (RuleDraft.() -> RuleDraft) -> Unit, header: @Composable () -> Unit,
+) {
     val label = stringResource(R.string.b_minutes_a_day)
     val words = if (draft.minutes == 0) stringResource(R.string.b_limit_chip_closed)
     else stringResource(R.string.b_limit_a_day, durationText(draft.minutes * 60L))
     val change: (Int) -> Unit = { onEdit { copy(minutes = it) } }
     if (long) {
-        PerchedNumber(totalText(draft.minutes * 60L), look, Modifier.fillMaxWidth(), description = words)
-        StepperRow(label, draft.minutes, change, 0..RuleDraft.MAX_MINUTES, durationText(draft.minutes * 60L), Modifier.padding(top = 20.dp), step = 15)
+        header()
+        PerchedNumber(numeralText(draft.minutes * 60L), look, Modifier.fillMaxWidth(), description = words)
+        StepperRow(
+            label, draft.minutes, change, 0..RuleDraft.MAX_MINUTES, durationText(draft.minutes * 60L), Modifier.padding(top = 20.dp, bottom = 16.dp), step = 15,
+        )
     } else {
         val usual = usualMinutes?.takeIf { it <= DIAL_MINUTES }
+        val high = (LocalConfiguration.current.screenHeightDp - 372).coerceIn(400, 540)
         TailDial(
-            draft.minutes, change, look, label, words, Modifier.fillMaxWidth(), 0..DIAL_MINUTES,
-            usualMinutes = usual, usualLabel = usual?.let { stringResource(R.string.b_limit_usual, durationText(it * 60L)) },
+            draft.minutes, change, look, label, words, Modifier.fillMaxWidth().padding(bottom = 24.dp).height(high.dp), 0..DIAL_MINUTES,
+            usualMinutes = usual, usualLabel = usual?.let { stringResource(R.string.b_limit_usual, durationText(it * 60L)) }, corner = header,
         )
     }
-    ChipRow(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
-        listOf(0, 15, 30, 60).forEach { minutes ->
-            Chip(
-                text = if (minutes == 0) stringResource(R.string.b_limit_chip_closed) else stringResource(R.string.b_min, minutes),
-                selected = draft.minutes == minutes,
-                onClick = {
-                    long = false
-                    onEdit { copy(minutes = minutes) }
-                },
-            )
-        }
+}
+
+@Composable
+private fun MinuteChips(draft: RuleDraft, long: Boolean, onLong: (Boolean) -> Unit, onEdit: (RuleDraft.() -> RuleDraft) -> Unit) = ChipRow(wrap = false) {
+    listOf(0, 15, 30, 60).forEach { minutes ->
         Chip(
-            text = stringResource(R.string.b_limit_chip_long),
-            selected = long,
+            text = if (minutes == 0) stringResource(R.string.b_limit_chip_closed) else stringResource(R.string.b_min, minutes),
+            selected = draft.minutes == minutes,
             onClick = {
-                long = !long
-                if (!long) onEdit { copy(minutes = minutes.coerceAtMost(DIAL_MINUTES)) }
+                onLong(false)
+                onEdit { copy(minutes = minutes) }
             },
         )
     }
+    Chip(
+        text = stringResource(R.string.b_limit_chip_long),
+        selected = long,
+        onClick = {
+            onLong(!long)
+            if (long) onEdit { copy(minutes = minutes.coerceAtMost(DIAL_MINUTES)) }
+        },
+    )
 }
 
 @Composable
@@ -325,7 +339,7 @@ private enum class WindowEnd { START, END }
 private fun WindowSection(draft: RuleDraft, onEdit: (RuleDraft.() -> RuleDraft) -> Unit) {
     var picking by rememberSaveable { mutableStateOf<WindowEnd?>(null) }
     val valid = draft.startMinute != draft.endMinute
-    SectionTitle(stringResource(R.string.b_schedule_between))
+    SectionTitle(stringResource(R.string.b_schedule_between), first = true)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TimeField(stringResource(R.string.b_schedule_starts), draft.startMinute, !valid, Modifier.weight(1f)) { picking = WindowEnd.START }
         TimeField(stringResource(R.string.b_schedule_ends), draft.endMinute, !valid, Modifier.weight(1f)) { picking = WindowEnd.END }

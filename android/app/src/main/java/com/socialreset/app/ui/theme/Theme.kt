@@ -107,6 +107,8 @@ enum class Field(stops: List<Color>, val color: Color, val dark: Boolean = false
     ;
 
     val brush: Brush = Brush.verticalGradient(stops)
+    /** The colour at the lower edge, for whatever has to fade out there. */
+    val end: Color = stops.last()
     val ink: Color get() = if (dark) Hue.cream else Dye.ink
     val inkSoft: Color get() = if (dark) DarkSoft else if (this == Ground || this == Raised) Dye.inkSoft else Color(0xFF5A2530)
 }

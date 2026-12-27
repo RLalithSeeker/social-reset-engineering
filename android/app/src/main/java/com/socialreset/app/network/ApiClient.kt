@@ -7,7 +7,7 @@ import com.socialreset.app.crypto.SignatureService
 import com.socialreset.app.keeper.Intent
 import com.socialreset.app.keeper.KeeperReply
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -297,7 +297,8 @@ class ApiClient(
         Request.Builder().url(baseUrl.trimEnd('/') + path).applyBearer(bearerToken)
 
     private suspend fun executeJson(request: Request, client: OkHttpClient = httpClient): JsonObject =
-        withContext(Dispatchers.IO) {
+        // Interruptible, so that a caller who stops waiting really stops waiting.
+        runInterruptible(Dispatchers.IO) {
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) throw ApiException(response.code, body.take(200))

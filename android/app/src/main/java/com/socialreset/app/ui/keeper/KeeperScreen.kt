@@ -113,7 +113,7 @@ fun KeeperScreen(
             }
             return@TabScreen
         }
-        SectionTitle(stringResource(R.string.b_keeper_speaks), Modifier.padding(bottom = 4.dp))
+        SectionTitle(stringResource(R.string.b_keeper_speaks), Modifier.padding(bottom = 4.dp), first = true)
         KeeperPicker(profile.personality, onPersonality, { resources.getString(it.nameRes()) })
 
         val names = stringArrayResource(R.array.b_strictness_names).toList()
@@ -134,7 +134,7 @@ fun KeeperScreen(
         SwitchRow(
             stringResource(R.string.b_cloud_switch), stringResource(if (cloud) R.string.b_cloud_on else R.string.b_cloud_off), cloud, onCloud,
         )
-        CloudFacts(profile.name)
+        CloudDetails(profile.name)
         Spacer(Modifier.height(16.dp))
         Hairline()
         ListRow(
@@ -197,7 +197,7 @@ private fun ColumnScope.KeeperStage(profile: KeeperProfile, keeper: KeeperState,
         },
         description = stringResource(profile.personality.nameRes()),
     )
-    PrimaryButton(stringResource(R.string.b_keeper_talk, profile.name), onTalk, Modifier.padding(top = 16.dp))
+    PrimaryButton(stringResource(R.string.b_keeper_talk, profile.name), onTalk, Modifier.padding(top = 16.dp, bottom = 24.dp))
 }
 
 @Composable

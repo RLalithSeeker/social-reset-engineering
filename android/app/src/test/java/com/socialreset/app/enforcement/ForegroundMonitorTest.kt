@@ -21,6 +21,7 @@ class ForegroundMonitorTest {
     private val shownAt = mutableListOf<Long>()
     private val asked = mutableListOf<String>()
     private var left = 0
+    private var visible = emptyList<String>()
     private var decide: () -> Decision = { Decision.Allow(null) }
     private val changes = MutableSharedFlow<Unit>()
 
@@ -32,6 +33,7 @@ class ForegroundMonitorTest {
             ownPackage = own,
             ignored = { it == "keyboard" || it == "com.android.systemui" },
             evaluate = { asked += it; decide() },
+            onScreen = { visible },
             block = { shownAt += currentTime; if (screenAppears) monitor.onForeground(own) },
             leave = { left++ },
         )
@@ -86,6 +88,17 @@ class ForegroundMonitorTest {
         assertEquals(CHAT.packageName, monitor.current)
         advanceTimeBy(10_001)
         assertEquals(1, shownAt.size)
+    }
+
+    @Test
+    fun `the other half of a split screen is judged too`() = runTest {
+        val monitor = monitor()
+        visible = listOf("maps", CHAT.packageName, "keyboard", own)
+        decide = { if (asked.last() != CHAT.packageName) Decision.Allow(null) else if (currentTime < 30_000) Decision.Allow(30) else blocked }
+        monitor.onForeground("maps")
+        advanceTimeBy(30_001)
+        assertEquals(listOf(30_000L), shownAt)
+        assertEquals(setOf("maps", CHAT.packageName), asked.toSet())
     }
 
     @Test

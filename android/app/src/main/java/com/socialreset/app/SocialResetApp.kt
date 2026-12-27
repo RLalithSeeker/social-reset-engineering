@@ -199,6 +199,14 @@ class AppContainer(app: Application) {
         appScope.launch { usage.save() }
         appScope.launch { expireSessions() }
         appScope.launch {
+            var waiting = emptySet<String>()
+            resetCoordinator.incoming.collect { requests ->
+                val now = requests.map { it.sessionId }.toSet()
+                (waiting - now).forEach(notifier::clearRequest)
+                waiting = now
+            }
+        }
+        appScope.launch {
             peerRepository.observeAll().map { peers -> peers.any { it.isActive } }.distinctUntilChanged()
                 .collectLatest { if (it) relayConnection.start() else relayConnection.stop() }
         }
@@ -222,6 +230,9 @@ class AppContainer(app: Application) {
             usage.save()
         }
     }
+
+    /** Call when the time zone changed. */
+    internal suspend fun recountUsage() = usage.recount()
 
     internal fun onEnforcementOff() {
         aliveOn = null

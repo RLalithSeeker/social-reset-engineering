@@ -37,6 +37,9 @@ fun totalText(seconds: Long): String {
     return String.format(Locale.ROOT, "%dh %02dm", minutes / 60, minutes % 60)
 }
 
+/** For the big digits: "13m", and "2h 05m" from an hour on. */
+fun numeralText(seconds: Long): String = if (seconds < 3600) "${seconds.coerceAtLeast(0) / 60}m" else totalText(seconds)
+
 /** Wall seconds, once a second, only while the screen is visible. */
 @Composable
 fun rememberNow(timeSource: TimeSource): State<Long> {

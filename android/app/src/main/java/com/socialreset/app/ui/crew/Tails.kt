@@ -25,8 +25,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
@@ -125,6 +127,8 @@ fun TailCoil(
     val ribbon = remember { Ribbon() }
     val grown = growing(done.coerceIn(0, total.coerceAtLeast(1)).toFloat())
     val ink = bandInk()
+    val groove = trackColor()
+    val line = remember { Path() }
     Box(
         modifier.aspectRatio(1f).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
         contentAlignment = Alignment.Center,
@@ -136,17 +140,23 @@ fun TailCoil(
             val outer = size.width / 2 - thick * .62f
             fun lay(share: Float) {
                 ribbon.clear()
+                line.rewind()
                 val steps = (turns * 48 * share).toInt().coerceAtLeast(2)
                 for (i in 0..steps) {
                     val u = i / steps.toFloat() * share
                     val a = -TAU / 4 + u * turns * TAU
                     val r = if (rolled) outer - u * turns * thick * 1.06f else outer
-                    ribbon.add(center.x + cos(a) * r, center.y + sin(a) * r)
+                    val x = center.x + cos(a) * r
+                    val y = center.y + sin(a) * r
+                    ribbon.add(x, y)
+                    if (i == 0) line.moveTo(x, y) else line.lineTo(x, y)
                 }
             }
-            // The groove is the same line as one plain band.
             lay(1f)
-            native { ribbon.draw(this, thick * .5f, 1f, flat = true, alpha = .14f) }
+            // One free place for each unit, as long as they are large enough to count.
+            val place = turns * TAU * outer / total.coerceAtLeast(1)
+            val gaps = if (rolled) null else PathEffect.dashPathEffect(floatArrayOf(place * .56f, place * .44f), -place * .22f)
+            drawPath(line, groove, style = Stroke(thick * .62f, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = gaps))
             if (grown.value > .05f) {
                 lay(unit(grown.value / total.coerceAtLeast(1)))
                 native { ribbon.draw(this, thick, grown.value, flat = true, ink = ink) }
@@ -284,10 +294,14 @@ private fun ChartLabel(text: String, modifier: Modifier = Modifier, strong: Bool
 /** [totalSeconds] null: a day to come. [label] may be empty. */
 class TailBarData(val label: String, val totalSeconds: Long?, val limitedSeconds: Long, val description: String, val strong: Boolean = false)
 
+/** Seconds in one band, so that the longest of the tails shows its stripes: from a minute up to an hour. */
+private fun bandSeconds(longest: Long): Int = intArrayOf(60, 120, 300, 600, 1200, 1800, 3600).firstOrNull { longest <= it * 9L } ?: 3600
+
 /** Days side by side, tails standing up. Banded: limited apps. Plain: everything else. */
 @Composable
 fun TailBars(bars: List<TailBarData>, modifier: Modifier = Modifier, averageSeconds: Long? = null, onClick: ((Int) -> Unit)? = null) {
     val slim = bars.size > 7
+    val band = bandSeconds(bars.maxOfOrNull { it.totalSeconds ?: 0 } ?: 0)
     val top = maxOf(bars.maxOfOrNull { it.totalSeconds ?: 0 } ?: 0, averageSeconds ?: 0, 1)
     val ink = LocalField.current.ink
     Box(modifier.fillMaxWidth()) {
@@ -299,7 +313,7 @@ fun TailBars(bars: List<TailBarData>, modifier: Modifier = Modifier, averageSeco
                         .semantics(mergeDescendants = true) { contentDescription = bar.description },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Standing(bar, top, slim, i)
+                    Standing(bar, top, band, slim, i)
                     Box(Modifier.padding(top = 6.dp).heightIn(min = 24.dp).clearAndSetSemantics { }, contentAlignment = Alignment.TopCenter) {
                         if (bar.label.isNotEmpty()) ChartLabel(bar.label, strong = bar.strong)
                     }
@@ -314,7 +328,7 @@ fun TailBars(bars: List<TailBarData>, modifier: Modifier = Modifier, averageSeco
 }
 
 @Composable
-private fun Standing(bar: TailBarData, top: Long, slim: Boolean, index: Int) {
+private fun Standing(bar: TailBarData, top: Long, band: Int, slim: Boolean, index: Int) {
     val ribbon = remember { Ribbon() }
     val total = growing((bar.totalSeconds ?: 0) / top.toFloat())
     val limited = growing(bar.limitedSeconds.coerceAtMost(bar.totalSeconds ?: 0) / top.toFloat())
@@ -333,7 +347,7 @@ private fun Standing(bar: TailBarData, top: Long, slim: Boolean, index: Int) {
                 val u = k / 8f
                 ribbon.add(center.x + if (slim) 0f else sin(u * 4 + index) * 1.6f.dp.toPx() * u, base - u * (room * share).coerceAtLeast(1f))
             }
-            native { ribbon.draw(this, thick, (share * top / 1200).coerceAtLeast(.5f), flat = true, ink = ink, light = light) }
+            native { ribbon.draw(this, thick, (share * top / band).coerceAtLeast(.5f), flat = true, ink = ink, light = light) }
         }
         stand(total.value, Hue.aquaLo.toArgb(), Hue.aqua.toArgb())
         if (bar.limitedSeconds > 0) {
@@ -342,9 +356,10 @@ private fun Standing(bar: TailBarData, top: Long, slim: Boolean, index: Int) {
     }
 }
 
-/** A day's total folded up: one row per hour, one band per ten minutes. Banded: limited apps. */
+/** A day's total folded up: one row per hour, one band per ten minutes, or finer on a short day. Banded: limited apps. */
 @Composable
 fun TailHours(totalSeconds: Long, limitedSeconds: Long, modifier: Modifier = Modifier) {
+    val perHour = if (totalSeconds < 1800) 30 else 6
     val rows = ceil(totalSeconds / 3600f).toInt().coerceAtLeast(1)
     val pitch = (216f / rows).coerceIn(17f, 38f)
     val words = stringResource(R.string.a_hour_rows, durationText(totalSeconds), durationText(limitedSeconds))
@@ -374,11 +389,11 @@ fun TailHours(totalSeconds: Long, limitedSeconds: Long, modifier: Modifier = Mod
         native {
             if (total.value > .02f) {
                 fold(total.value)
-                ribbon.draw(this, thick * .8f, total.value * 6, flat = true, ink = Hue.aquaLo.toArgb(), light = Hue.aqua.toArgb())
+                ribbon.draw(this, thick * .8f, total.value * perHour, flat = true, ink = Hue.aquaLo.toArgb(), light = Hue.aqua.toArgb())
             }
             if (limited.value > .02f) {
                 fold(limited.value)
-                ribbon.draw(this, thick, limited.value * 6, flat = true)
+                ribbon.draw(this, thick, limited.value * perHour, flat = true)
             }
         }
     }

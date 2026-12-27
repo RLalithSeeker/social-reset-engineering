@@ -76,7 +76,7 @@ internal fun ColumnScope.TalkWords(ui: BlockUi, moment: Moment) {
     Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
         val line = chat.messages.lastOrNull { !it.fromUser }?.text
         if (chat.thinking) ThinkingBubble(ui.keeper.personality, ui.keeper.name)
-        else if (line != null) key(line) { SpeechBubble(line) }
+        else if (line != null) key(line) { SpeechBubble(line, tailAt = if (moment == Moment.Offer) .3f else .5f) }
     }
 }
 
@@ -98,7 +98,7 @@ internal fun ColumnScope.TalkHands(ui: BlockUi, actions: BlockActions, onAsk: ()
     ChatInput(stringResource(R.string.a_reply_to, ui.keeper.name), actions.onSend, enabled = ready)
     if (!typing) {
         PrimaryButton(stringResource(R.string.a_leave_it), actions.onHome, Modifier.padding(top = 4.dp))
-        AskOrEmergency(ui, actions, onAsk)
+        AskOrEmergency(ui, actions, onAsk, brief = true)
         // Last, so it pushes no way out off the screen.
         if (ui.keeper.cloud == null) CloudCard(ui.keeper.name, onCloud)
     }
@@ -124,7 +124,7 @@ internal fun ColumnScope.OfferHands(ui: BlockUi, actions: BlockActions, onAsk: (
     } else {
         SoftButton(stringResource(R.string.a_leave_it), actions.onHome)
     }
-    AskOrEmergency(ui, actions, onAsk)
+    AskOrEmergency(ui, actions, onAsk, brief = true)
 }
 
 /** Somebody may be in danger. The app is not the topic any more, and nothing here is a joke. */

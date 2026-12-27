@@ -219,7 +219,9 @@ class TodayViewModel(
             at = now,
             used = if (usage.hasAccess()) usage.todaySeconds() else null,
             today = days.lastOrNull(),
-            usualSeconds = if (same.isEmpty()) null else same.sumOf { it.totalSeconds } / same.size,
+            // The day is not over, so only "more than usual" is already true.
+            usualSeconds = same.takeIf { it.isNotEmpty() }?.let { it.sumOf { day -> day.totalSeconds } / it.size }
+                ?.takeIf { it < (days.lastOrNull()?.totalSeconds ?: 0) },
             week = days.takeLast(7),
             streak = insights.streak(),
         )

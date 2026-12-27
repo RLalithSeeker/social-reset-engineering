@@ -16,11 +16,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.Hue
 import com.socialreset.app.ui.theme.LocalField
@@ -44,13 +46,16 @@ fun Scene(kind: SceneKind, modifier: Modifier = Modifier, content: @Composable B
         }
     }
 
-/** Slow things only, so every second frame is enough. */
+/**
+ * Slow things only, kept as one picture on the GPU that is painted a few times a second. In the frames between, the Keeper
+ * moves in front of a finished picture instead of a gradient, a glow, stars and grain.
+ */
 @Composable
 internal fun Weather(kind: SceneKind, modifier: Modifier) {
     val clock = remember { floatArrayOf(3f) }
     val sky = remember { Sky() }
-    val frame = rememberTicker(kind) { clock[0] += STEP }
-    Canvas(modifier) {
+    val frame = rememberTicker(kind, everyMillis = if (kind == SceneKind.Pass) 33 else 66) { clock[0] += STEP }
+    Canvas(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         frame.longValue
         val t = clock[0]
         drawRect(kind.field.brush)

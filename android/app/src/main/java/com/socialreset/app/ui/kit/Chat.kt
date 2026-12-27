@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -110,10 +111,10 @@ fun ThinkingBubble(personality: Personality, keeperName: String, modifier: Modif
 
 /**
  * The Keeper says something. The bubble grows out of its mouth, at [tailAt] of the width, and the words arrive one by one.
- * Put it above the Keeper.
+ * Put it above the Keeper, or with [beside] on its right.
  */
 @Composable
-fun SpeechBubble(text: String, modifier: Modifier = Modifier, tailAt: Float = .5f) {
+fun SpeechBubble(text: String, modifier: Modifier = Modifier, tailAt: Float = .5f, beside: Boolean = false) {
     val calm = reducedMotion()
     val grown = remember(text) { Animatable(if (calm) 1f else 0f) }
     val shown = remember(text) { Animatable(if (calm) 1f else 0f) }
@@ -140,13 +141,26 @@ fun SpeechBubble(text: String, modifier: Modifier = Modifier, tailAt: Float = .5
         styled,
         modifier.graphicsLayer {
             val v = grown.value
-            transformOrigin = TransformOrigin(tailAt, 1f)
+            transformOrigin = if (beside) TransformOrigin(0f, .5f) else TransformOrigin(tailAt, 1f)
             scaleX = .6f + .4f * v
             scaleY = .4f + .6f * v
             alpha = (v * 3).coerceIn(0f, 1f)
         }.drawBehind {
             val r = 26.dp.toPx()
             val tip = 13.dp.toPx()
+            if (beside) {
+                val left = tip * .8f
+                drawRoundRect(Dye.raised, Offset(left, 0f), Size(size.width - left, size.height), CornerRadius(r))
+                val y = size.height / 2
+                val beak = Path().apply {
+                    moveTo(left + 1, y - tip)
+                    quadraticTo(left - tip * .3f, y - tip * .2f, 0f, y)
+                    quadraticTo(left - tip * .3f, y + tip * .2f, left + 1, y + tip)
+                    close()
+                }
+                drawPath(beak, Dye.raised)
+                return@drawBehind
+            }
             val body = size.height - tip
             val x = (size.width * tailAt).coerceIn(r + tip, (size.width - r - tip).coerceAtLeast(r + tip))
             drawRoundRect(Dye.raised, size = Size(size.width, body), cornerRadius = CornerRadius(r))
@@ -157,7 +171,7 @@ fun SpeechBubble(text: String, modifier: Modifier = Modifier, tailAt: Float = .5
                 close()
             }
             drawPath(beak, Dye.raised)
-        }.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 27.dp),
+        }.padding(start = if (beside) 28.dp else 20.dp, end = 20.dp, top = 14.dp, bottom = if (beside) 14.dp else 27.dp),
         color = ink, style = SrType.headlineSmall.copy(lineBreak = LineBreak.Paragraph),
     )
 }

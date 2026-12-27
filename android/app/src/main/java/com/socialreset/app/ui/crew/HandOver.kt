@@ -31,12 +31,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.socialreset.app.ui.kit.Feel
 import com.socialreset.app.ui.kit.rememberHaptics
@@ -53,9 +55,19 @@ import kotlinx.coroutines.delay
 /** Pulled this far the thing comes free. */
 private const val FREE_AT = 118f
 
+/** The stage of [HandOver] in units: where the feet stand, where the thing lands and how high it all is. */
+internal const val HAND_FLOOR = 246f
+private const val HAND_SLOT = 334f
+private const val HAND_HIGH = 388f
+private val CaptionRoom = 36.dp
+
+/** The size of one unit in a room of [width] by [height], with the words below. */
+@Composable
+internal fun handUnit(width: Dp, height: Dp): Dp = minOf((height - CaptionRoom * LocalDensity.current.fontScale) / HAND_HIGH, width / 300)
+
 /**
- * The Keeper holds a thing out and the user pulls it down, off its paws and into the place below. The words stand above the
- * Keeper and leave while it is pulled, so nothing ever covers them. [locked]: it stretches and snaps back.
+ * The Keeper holds a thing out and the user pulls it down, off its paws and into the place below. The words stand below that
+ * place, where no tail and no arm reaches, and leave while it is pulled. [locked]: it stretches and snaps back.
  */
 @Composable
 fun HandOver(
@@ -111,12 +123,11 @@ fun HandOver(
     }
     BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 380.dp), contentAlignment = Alignment.TopCenter) {
         val tall = if (constraints.hasBoundedHeight) maxHeight else 420.dp
-        // Units: 380 high. The Keeper stands a little above the middle, the place for the thing is at the bottom.
-        val unit = minOf(tall / 380, maxWidth / 300)
-        val floor = 236f
-        val slot = 326f
-        val held = floor + rig.itemRestY * rig.fits
-        Canvas(Modifier.fillMaxWidth().size(maxWidth, tall)) {
+        val unit = handUnit(maxWidth, tall)
+        val floor = HAND_FLOOR
+        val slot = HAND_SLOT
+        val held = floor + rig.itemRestY * rig.scale.to
+        Canvas(Modifier.fillMaxWidth().size(maxWidth, tall).graphicsLayer { }) {
             frame.longValue
             val skin = body ?: return@Canvas
             val u = unit.toPx()
@@ -157,7 +168,7 @@ fun HandOver(
         }
         if (caption != null) Text(
             caption,
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp).graphicsLayer {
+            Modifier.offset(y = unit * HAND_HIGH + 4.dp).fillMaxWidth().padding(horizontal = 12.dp).graphicsLayer {
                 frame.longValue
                 alpha = if (free) 0f else 1 - unit(hypot(rig.itemX.v, rig.itemY.v) / 26f)
             },

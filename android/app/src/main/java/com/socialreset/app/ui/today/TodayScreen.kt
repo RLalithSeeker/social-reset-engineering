@@ -62,6 +62,7 @@ import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.countdownText
 import com.socialreset.app.ui.kit.durationText
 import com.socialreset.app.ui.kit.minuteOfDayText
+import com.socialreset.app.ui.kit.numeralText
 import com.socialreset.app.ui.kit.rememberDelayed
 import com.socialreset.app.ui.kit.totalText
 import com.socialreset.app.ui.limits.RuleIcons
@@ -152,17 +153,18 @@ fun TodayScreen(ui: TodayUi?, look: KeeperLook, actions: TodayActions) {
 private fun Total(ui: TodayUi, total: Long, look: KeeperLook, night: Boolean) {
     val weekday = weekday(ui.date, TextStyle.FULL)
     val difference = ui.usualSeconds?.let { total - it }
-    Small(stringResource(R.string.a_screen_time_today))
+    // Without a usual day to compare with there is one fact, so there is one line.
+    if (difference != null) Small(stringResource(R.string.a_screen_time_today))
     Text(
         when {
-            difference == null -> stringResource(R.string.a_so_far)
+            difference == null -> stringResource(R.string.a_screen_time_today)
             difference <= -60 -> stringResource(R.string.a_less_than_usual, durationText(-difference), weekday)
             difference >= 60 -> stringResource(R.string.a_more_than_usual, durationText(difference), weekday)
             else -> stringResource(R.string.a_same_as_usual, weekday)
         },
         Modifier.padding(top = 2.dp), color = LocalField.current.ink, style = SrType.title,
     )
-    PerchedNumber(totalText(total), look, Modifier.fillMaxWidth(), description = durationText(total), asleep = night)
+    PerchedNumber(numeralText(total), look, Modifier.fillMaxWidth(), description = durationText(total), asleep = night)
 }
 
 @Composable
@@ -191,7 +193,7 @@ private fun Loaded(ui: TodayUi, look: KeeperLook, actions: TodayActions) {
     }
     if (!ui.hasRules) FirstLimit(look, actions.onNewLimit)
     if (ui.limits.isNotEmpty()) {
-        SectionTitle(stringResource(if (ui.limits.any { it.fraction >= .75f }) R.string.a_close_to_limit else R.string.a_your_limits))
+        SectionTitle(stringResource(if (ui.limits.any { it.limitSeconds > 0 && it.fraction >= .75f }) R.string.a_close_to_limit else R.string.a_your_limits))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ui.limits.forEachIndexed { i, line -> LimitCard(line, look, Modifier.arrive(i)) { actions.onEditLimit(line.id) } }
         }
@@ -316,18 +318,17 @@ private fun ScheduleSection(ui: TodayUi, line: ScheduleLine, actions: TodayActio
 private fun Band(ui: TodayUi, band: BandUi) {
     CompositionLocalProvider(LocalField provides Field.Turmeric) {
         PlainCard(Modifier.padding(top = 32.dp), color = Field.Turmeric.color) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (band.streak > 0) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 // The tail rolls up one band a day, first to a week, then to two, then to four.
                 val roll = if (band.streak < 7) 7 else if (band.streak < 14) 14 else 28
                 TailCoil(band.streak.coerceAtMost(roll), roll, Modifier.size(104.dp).clearAndSetSemantics { }) {
                     Text("${band.streak}", color = LocalField.current.ink, style = SrType.headlineSmall.tnum().capScale(1f))
                 }
                 Text(
-                    if (band.streak > 0) pluralStringResource(R.plurals.a_kept_in_a_row, band.streak, band.streak)
-                    else stringResource(R.string.a_kept_days),
+                    pluralStringResource(R.plurals.a_kept_in_a_row, band.streak, band.streak),
                     Modifier.weight(1f).semantics { heading() }, color = LocalField.current.ink, style = SrType.headlineSmall.capScale(1.2f),
                 )
-            }
+            } else DayOne()
         }
     }
     TailDays(
@@ -339,6 +340,20 @@ private fun Band(ui: TodayUi, band: BandUi) {
     if (cut != null) {
         val day = if (cut == ui.date) stringResource(R.string.a_today) else weekday(cut, TextStyle.FULL)
         Small(stringResource(if (cut == ui.date) R.string.a_cut_today else R.string.a_cut_day, day), Modifier.padding(top = 12.dp))
+    }
+}
+
+/** Nothing kept yet is a beginning and not a zero: seven free places, and what fills the first one. */
+@Composable
+private fun DayOne() = Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    TailCoil(0, 7, Modifier.size(92.dp).clearAndSetSemantics { }) {
+        Icon(painterResource(R.drawable.ic_tab_today), null, Modifier.size(34.dp), tint = LocalField.current.ink)
+    }
+    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.a_day_one), Modifier.semantics { heading() }, color = LocalField.current.ink, style = SrType.headlineSmall.capScale(1.2f),
+        )
+        Small(stringResource(R.string.a_day_one_text))
     }
 }
 

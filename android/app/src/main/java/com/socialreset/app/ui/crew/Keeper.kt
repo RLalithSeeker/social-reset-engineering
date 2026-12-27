@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -219,7 +220,7 @@ fun Keeper(
             },
         )
     }
-    Canvas(modifier.then(touch).clearAndSetSemantics { if (description != null) contentDescription = description }) {
+    Canvas(modifier.then(touch).clearAndSetSemantics { if (description != null) contentDescription = description }.graphicsLayer { }) {
         frame.longValue
         val skin = body ?: return@Canvas
         val u = unitOf(size)
@@ -245,6 +246,9 @@ fun Keeper(
     description: String? = null,
 ) = Keeper(personality.look, modifier, pose, mood, tail, item, state, alive, onPoke, description)
 
+/** Air around a baked portrait, in units: raised paws and tail tips reach over the stage. */
+private const val AIR = 30f
+
 private object Portraits {
     private val cache = LruCache<Pair<KeeperLook, Boolean>, Bitmap>(16)
 
@@ -253,7 +257,7 @@ private object Portraits {
     /** One still frame of the whole creature. */
     fun make(look: KeeperLook, dark: Boolean): Bitmap = ready(look, dark) ?: run {
         val k = 1.6f
-        val bitmap = Bitmap.createBitmap((STAGE_W * k).toInt(), (STAGE_H * k).toInt(), Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(((STAGE_W + 2 * AIR) * k).toInt(), ((STAGE_H + AIR) * k).toInt(), Bitmap.Config.ARGB_8888)
         val rig = Rig(look, calm = true, start = look.w % 7).apply {
             strike(Pose.Sit, Mood.Calm, TailMode.Own)
             settle()
@@ -279,7 +283,8 @@ fun KeeperThumb(look: KeeperLook, modifier: Modifier = Modifier, awake: Boolean 
     Canvas(modifier.clearAndSetSemantics { }) {
         val picture = portrait ?: return@Canvas
         val u = unitOf(size)
-        area.set(size.width / 2 - STAGE_W / 2 * u, size.height - STAGE_H * u, size.width / 2 + STAGE_W / 2 * u, size.height)
+        val half = (STAGE_W / 2 + AIR) * u
+        area.set(size.width / 2 - half, size.height - (STAGE_H + AIR) * u, size.width / 2 + half, size.height)
         native { drawBitmap(picture, null, area, paint) }
     }
 }

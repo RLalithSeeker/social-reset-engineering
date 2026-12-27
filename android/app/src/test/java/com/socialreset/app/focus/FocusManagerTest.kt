@@ -78,6 +78,7 @@ class FocusManagerTest {
         focus.start("Deep", FocusPlan.Regular(30), listOf(CHAT))
         time.advance(7200)
         val restored = FocusManager(dao, time).apply { load() }
+        assertEquals("Deep", restored.settle()?.name)
         assertNull(restored.current.value)
         val row = dao.startedBetween(start, start + 1).single()
         assertEquals(Triple(true, start + 1800, 1800L), Triple(row.completed, row.endedAt, row.focusedSeconds))

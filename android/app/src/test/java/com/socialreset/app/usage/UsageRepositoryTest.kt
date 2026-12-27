@@ -51,15 +51,33 @@ class UsageRepositoryTest {
 
     @Test
     fun `knows which app is in front`() = runTest {
-        assertEquals(null, repository.foreground())
+        assertEquals(emptyList<String>(), repository.onScreen())
         at("2026-09-07T11:00:00", RESUMED, pkg = "launcher"); at("2026-09-07T11:30:00", PAUSED, pkg = "launcher")
         at("2026-09-07T11:30:00", RESUMED)
-        assertEquals("a", repository.foreground())
+        assertEquals(listOf("a"), repository.onScreen())
         access = false
-        assertEquals(null, repository.foreground())
+        assertEquals(emptyList<String>(), repository.onScreen())
         access = true
         at("2026-09-07T11:59:00", SCREEN_OFF, pkg = "android", activity = "")
-        assertEquals(null, repository.foreground())
+        assertEquals(emptyList<String>(), repository.onScreen())
+    }
+
+    @Test
+    fun `split screen has two apps in front`() = runTest {
+        at("2026-09-07T11:00:00", RESUMED); at("2026-09-07T11:30:00", RESUMED, pkg = "b")
+        assertEquals(listOf("b", "a"), repository.onScreen())
+    }
+
+    @Test
+    fun `flying west does not carry yesterday into today`() = runTest {
+        zone = ZoneId.of("Asia/Kolkata")
+        time.wallSeconds = epoch("2026-09-07T09:00:00", zone)
+        at("2026-09-07T07:00:00", RESUMED); at("2026-09-07T08:00:00", PAUSED)
+        repository.save()
+        zone = ZoneId.of("America/New_York") // 23:30 on the 6th
+        time.wallSeconds += 2 * 3600 // 01:30 on the 7th
+        repository.recount()
+        assertEquals(emptyMap<String, Long>(), repository.todaySeconds())
     }
 
     @Test

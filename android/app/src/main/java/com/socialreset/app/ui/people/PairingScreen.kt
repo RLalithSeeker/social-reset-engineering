@@ -129,6 +129,26 @@ fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions, loo
         ),
         onBack = actions.onClose,
         field = Field.People,
+        dock = when (step) {
+            PairingStep.Name -> ({ IndigoButton(R.string.b_pair_name_save, actions.onSaveName, state.name.isNotBlank(), state.busy) })
+            is PairingStep.Show -> ({
+                IndigoButton(R.string.b_pair_scanned, actions.onTheyJoined, loading = state.busy)
+                Second(R.string.b_pair_type_instead, actions.onEnterCode, !state.busy)
+            })
+            PairingStep.Enter -> ({
+                IndigoButton(R.string.b_pair_use_code, actions.onUseTyped, state.typed.isNotBlank(), state.busy)
+                Second(R.string.b_pair_show_mine, actions.onShowCode, !state.busy)
+            })
+            PairingStep.AskFirst -> ({
+                IndigoButton(R.string.b_pair_ask_yes, actions.onAccept, loading = state.busy)
+                Second(R.string.b_not_now, actions.onClose)
+            })
+            is PairingStep.Check -> ({
+                IndigoButton(R.string.b_pair_match, actions.onMatch, loading = state.busy)
+                Second(R.string.b_pair_differ, actions.onDiffer, !state.busy)
+            })
+            else -> null
+        },
     ) {
         if (state.problem != null) {
             Strip(StripKind.Problem, stringResource(state.problem.title()), text = stringResource(state.problem.text()))
@@ -138,10 +158,10 @@ fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions, loo
         when (step) {
             PairingStep.Name -> NameStep(state, actions)
             PairingStep.Creating -> CodeCard { Skeleton(Modifier.fillMaxWidth().height(240.dp)) }
-            is PairingStep.Show -> ShowStep(step, state.busy, now, actions)
+            is PairingStep.Show -> ShowStep(step, now, actions)
             PairingStep.Enter -> EnterStep(state, actions)
-            PairingStep.AskFirst -> AskFirstStep(state.busy, actions)
-            is PairingStep.Check -> CheckStep(step, state.busy, actions)
+            PairingStep.AskFirst -> AskFirstStep()
+            is PairingStep.Check -> CheckStep(step)
             PairingStep.Different -> DifferentStep(actions)
             PairingStep.NoCode -> {
                 IndigoButton(R.string.b_pair_new_code, actions.onShowCode)
@@ -199,6 +219,10 @@ private fun IndigoButton(text: Int, onClick: () -> Unit, enabled: Boolean = true
     PersonButton(stringResource(text), onClick, Modifier.fillMaxWidth(), enabled, loading, icon = null, filled = true)
 
 @Composable
+private fun Second(text: Int, onClick: () -> Unit, enabled: Boolean = true) =
+    QuietButton(stringResource(text), onClick, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = enabled)
+
+@Composable
 private fun ColumnScope.NameStep(state: PairingUiState, actions: PairingActions) {
     Body(stringResource(R.string.b_pair_name_text))
     Spacer(Modifier.height(16.dp))
@@ -210,22 +234,19 @@ private fun ColumnScope.NameStep(state: PairingUiState, actions: PairingActions)
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { actions.onSaveName() }),
     )
-    Spacer(Modifier.height(24.dp))
-    Spacer(Modifier.weight(1f))
-    IndigoButton(R.string.b_pair_name_save, actions.onSaveName, state.name.isNotBlank(), state.busy)
 }
 
 @Composable
 private fun CodeCard(content: @Composable () -> Unit) {
     PlainCard(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.widthIn(max = 240.dp)) { content() }
+            Box(Modifier.widthIn(max = 208.dp)) { content() }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.ShowStep(step: PairingStep.Show, busy: Boolean, now: Long, actions: PairingActions) {
+private fun ColumnScope.ShowStep(step: PairingStep.Show, now: Long, actions: PairingActions) {
     CodeCard { QrCode(step.invite, stringResource(R.string.b_pair_qr)) }
     Spacer(Modifier.height(12.dp))
     PersonButton(stringResource(R.string.b_pair_share), { actions.onShare(step.invite) }, Modifier.fillMaxWidth(), icon = null)
@@ -239,11 +260,6 @@ private fun ColumnScope.ShowStep(step: PairingStep.Show, busy: Boolean, now: Lon
         Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(16.dp))
-    Spacer(Modifier.weight(1f))
-    IndigoButton(R.string.b_pair_scanned, actions.onTheyJoined, loading = busy)
-    Spacer(Modifier.height(8.dp))
-    QuietButton(stringResource(R.string.b_pair_type_instead), actions.onEnterCode, Modifier.fillMaxWidth(), enabled = !busy)
 }
 
 @Composable
@@ -263,27 +279,17 @@ private fun ColumnScope.EnterStep(state: PairingUiState, actions: PairingActions
         keyboardActions = KeyboardActions(onDone = { actions.onUseTyped() }),
     )
     QuietButton(stringResource(R.string.b_pair_paste), { clipboard.getText()?.let { actions.onTyped(it.text.trim().take(MAX_CODE)) } })
-    Spacer(Modifier.height(16.dp))
-    Spacer(Modifier.weight(1f))
-    IndigoButton(R.string.b_pair_use_code, actions.onUseTyped, state.typed.isNotBlank(), state.busy)
-    Spacer(Modifier.height(8.dp))
-    QuietButton(stringResource(R.string.b_pair_show_mine), actions.onShowCode, Modifier.fillMaxWidth(), enabled = !state.busy)
 }
 
 @Composable
-private fun ColumnScope.AskFirstStep(busy: Boolean, actions: PairingActions) {
+private fun ColumnScope.AskFirstStep() {
     Headline(stringResource(R.string.b_pair_ask_title))
     Spacer(Modifier.height(8.dp))
     Body(stringResource(R.string.b_pair_ask_text))
-    Spacer(Modifier.height(24.dp))
-    Spacer(Modifier.weight(1f))
-    IndigoButton(R.string.b_pair_ask_yes, actions.onAccept, loading = busy)
-    Spacer(Modifier.height(8.dp))
-    QuietButton(stringResource(R.string.b_not_now), actions.onClose, Modifier.fillMaxWidth())
 }
 
 @Composable
-private fun ColumnScope.CheckStep(step: PairingStep.Check, busy: Boolean, actions: PairingActions) {
+private fun ColumnScope.CheckStep(step: PairingStep.Check) {
     Body(stringResource(R.string.b_pair_check_text))
     Spacer(Modifier.height(24.dp))
     val spoken = step.words.joinToString(", ")
@@ -295,9 +301,6 @@ private fun ColumnScope.CheckStep(step: PairingStep.Check, busy: Boolean, action
     }
     Spacer(Modifier.weight(1f))
     SectionTitle(stringResource(R.string.b_pair_check_question, step.name))
-    IndigoButton(R.string.b_pair_match, actions.onMatch, loading = busy)
-    Spacer(Modifier.height(8.dp))
-    QuietButton(stringResource(R.string.b_pair_differ), actions.onDiffer, Modifier.fillMaxWidth(), enabled = !busy)
 }
 
 @Composable
@@ -314,7 +317,7 @@ private fun DifferentStep(actions: PairingActions) {
 private const val MAX_CODE = 512
 
 /** How long the relay keeps a code. */
-private const val CODE_SECONDS = 600f
+private const val CODE_SECONDS = 300f
 
 internal fun PairingProblem.title(): Int = when (this) {
     PairingProblem.OFFLINE -> R.string.b_pair_offline

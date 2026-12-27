@@ -29,7 +29,8 @@ how often the app was reopened.
 | 5 | 5 min | 1 | 20 min |
 
 After 23:00, and when an app is opened again and again, everything but a real need is judged one
-step stricter. When the phone only guessed the label from words, it asks before it holds.
+step stricter. When the phone matches words itself and finds none it
+knows, it asks before it holds.
 
 Emergency Passes open everything for a few minutes and never depend on the Keeper.
 

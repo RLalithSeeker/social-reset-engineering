@@ -39,6 +39,8 @@ class AppNotifier(private val context: Context) : SessionAlerts.Sink, ResetCoord
         "Your limits are not running", "Open Social Reset to switch protection back on.",
     )
 
+    fun clearProtectionDisabled() = NotificationManagerCompat.from(context).cancel(ID_PROTECTION)
+
     override fun focusPhaseChanged(session: FocusSession, tick: FocusTick) {
         val minutes = (tick.secondsLeftInPhase + 59) / 60
         if (tick.phase == FocusPhase.BREAK) {
@@ -52,7 +54,7 @@ class AppNotifier(private val context: Context) : SessionAlerts.Sink, ResetCoord
     }
 
     override fun focusFinished(session: FocusSession) =
-        show(ID_FOCUS, CHANNEL_SESSIONS, DESTINATION_FOCUS, "${session.name} is complete", "Your apps are open again.")
+        show(ID_FOCUS, CHANNEL_SESSIONS, DESTINATION_FOCUS, "${session.name} is complete", "Well done. Your focus time is counted.")
 
     override fun passEnding(pass: Pass, secondsLeft: Long) = show(
         ID_PASS, CHANNEL_SESSIONS, DESTINATION_TODAY,

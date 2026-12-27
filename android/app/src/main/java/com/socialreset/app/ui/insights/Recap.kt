@@ -9,7 +9,7 @@ import com.socialreset.app.insights.DaySummary
 import com.socialreset.app.insights.WeekRecap
 import com.socialreset.app.passes.PassSource
 import com.socialreset.app.ui.kit.durationText
-import com.socialreset.app.ui.kit.totalText
+import com.socialreset.app.ui.kit.numeralText
 import com.socialreset.app.ui.limits.joinNames
 import com.socialreset.app.ui.today.BandDay
 import kotlinx.coroutines.CancellationException
@@ -106,9 +106,9 @@ internal fun Resources.recapDates(recap: Recap): String = getString(
 
 /** The big number, or null when the sentence stands alone. */
 internal fun RecapHeadline.number(): String? = when (this) {
-    is RecapHeadline.Changed -> totalText(seconds)
+    is RecapHeadline.Changed -> numeralText(seconds)
     RecapHeadline.Same -> null
-    is RecapHeadline.Total -> totalText(seconds)
+    is RecapHeadline.Total -> numeralText(seconds)
 }
 
 internal fun Resources.headlineText(headline: RecapHeadline, running: Boolean): String = when (headline) {

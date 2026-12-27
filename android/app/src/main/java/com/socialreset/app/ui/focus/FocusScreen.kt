@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,10 +51,10 @@ import com.socialreset.app.rules.AppRef
 import com.socialreset.app.ui.crew.FocusClimb
 import com.socialreset.app.ui.crew.FocusLaunch
 import com.socialreset.app.ui.crew.KeeperLook
+import com.socialreset.app.ui.crew.LocalClimbGround
 import com.socialreset.app.ui.crew.Numerals
 import com.socialreset.app.ui.crew.PerchedNumber
 import com.socialreset.app.ui.crew.look
-import com.socialreset.app.ui.today.rememberOwnLook
 import com.socialreset.app.ui.kit.AppIconStack
 import com.socialreset.app.ui.kit.Body
 import com.socialreset.app.ui.kit.ButtonPair
@@ -86,6 +88,7 @@ import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.LocalField
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.tnum
+import com.socialreset.app.ui.today.rememberOwnLook
 
 class FocusActions(
     val onEdit: ((FocusDraft) -> FocusDraft) -> Unit = {},
@@ -198,9 +201,10 @@ private fun SetupScreen(state: FocusUi.Setup, canStart: Boolean, actions: FocusA
             } else {
                 FocusLaunch(
                     draft.minutes, { value -> actions.onEdit { it.copy(minutes = value) } }, actions.onStart, look,
-                    stringResource(R.string.a_length), length, Modifier.fillMaxWidth().height(430.dp),
+                    stringResource(R.string.a_length), length, Modifier.fillMaxWidth().padding(top = 4.dp).height(launchHeight()),
                     range = PULL_MINUTES.first..most[0],
                     enabled = canStart && !state.starting && draft.apps.isNotEmpty(),
+                    most = REGULAR_MINUTES.last, note = stringResource(R.string.a_ends_at, clockTime(state.now + draft.minutes * 60L)),
                 )
             }
         },
@@ -241,22 +245,21 @@ private fun SetupScreen(state: FocusUi.Setup, canStart: Boolean, actions: FocusA
     }
 }
 
+/** What the bars, the switch above and the first row below leave, so nothing is cut in half at rest. */
+@Composable
+private fun launchHeight() = (LocalConfiguration.current.screenHeightDp - 460).coerceIn(372, 480).dp
+
 /** The numerals know digits, h and m. */
 private fun numerals(seconds: Long): String = (seconds / 60).let { if (it < 60) "${it}m" else "${it / 60}h ${it % 60}m" }
 
 @Composable
 private fun StretchSteps(state: FocusUi.Setup, actions: FocusActions) {
     val minutes = state.draft.minutes
-    ChipRow {
+    ChipRow(wrap = false) {
         QUICK_MINUTES.forEach { quick ->
             Chip(stringResource(R.string.a_minutes_short, quick), quick == minutes, { actions.onEdit { it.copy(minutes = quick) } })
         }
     }
-    StepperRow(
-        stringResource(R.string.a_length), minutes, { v -> actions.onEdit { it.copy(minutes = v) } },
-        REGULAR_MINUTES, durationText(minutes * 60L), Modifier.padding(top = 8.dp), step = 5,
-    )
-    Small(stringResource(R.string.a_ends_at, clockTime(state.now + minutes * 60L)))
 }
 
 @Composable
@@ -305,9 +308,11 @@ private fun ClimbScreen(state: FocusUi, actions: FocusActions, look: KeeperLook)
                 }
                 Spacer(Modifier.height(24.dp))
                 Spacer(Modifier.weight(1f))
-                when {
-                    running != null -> RunningHands(running, actions)
-                    done != null -> DoneHands(done, actions)
+                CompositionLocalProvider(LocalField provides LocalClimbGround.current) {
+                    when {
+                        running != null -> RunningHands(running, actions)
+                        done != null -> DoneHands(done, actions)
+                    }
                 }
             }
         }

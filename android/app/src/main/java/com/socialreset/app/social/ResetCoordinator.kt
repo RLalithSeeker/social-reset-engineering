@@ -247,7 +247,8 @@ class ResetCoordinator(
         val requester = peerRepository.byId(session.requesterDeviceId)
             ?: return@online Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
         if (!requester.isActive) return@online Outcome.Rejected(RejectionReason.PEER_REVOKED)
-        reply(session, requester)
+        // The acceptance and the grant must both go out, even if the screen that asked is closed.
+        withContext(NonCancellable) { reply(session, requester) }
     }
 
     /** One operation at a time; trouble with the relay becomes a rejection instead of an exception. */

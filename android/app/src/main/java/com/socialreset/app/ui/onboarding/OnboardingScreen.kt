@@ -29,9 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.socialreset.app.R
@@ -73,10 +75,12 @@ import com.socialreset.app.ui.limits.appNames
 import com.socialreset.app.ui.permissions.PermissionRows
 import com.socialreset.app.ui.permissions.PermissionsFooter
 import com.socialreset.app.ui.permissions.PermissionsKeeper
+import com.socialreset.app.ui.permissions.PermissionsMissing
 import com.socialreset.app.ui.permissions.rememberPermissions
 import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.Springs
 import com.socialreset.app.ui.theme.SrType
+import com.socialreset.app.ui.theme.capScale
 import com.socialreset.app.ui.today.rememberOwnLook
 import kotlinx.coroutines.delay
 
@@ -266,17 +270,20 @@ fun MinutesStep(
     ) {
         Headline(stringResource(R.string.b_onboarding_minutes))
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIconStack(apps)
-            Text(LocalContext.current.resources.appNames(apps.map { it.label }), Modifier.weight(1f), style = SrType.title)
-        }
-        Spacer(Modifier.height(16.dp))
         TailDial(
             state.minutes, onMinutes, look, stringResource(R.string.b_minutes_a_day), durationText(state.minutes * 60L),
-            Modifier.fillMaxWidth().height(420.dp), FIRST_MINUTES,
+            Modifier.fillMaxWidth().height((LocalConfiguration.current.screenHeightDp - 400).coerceIn(400, 500).dp), FIRST_MINUTES,
             usualMinutes = averageSeconds?.let { (it / 60).toInt() }?.takeIf { it in FIRST_MINUTES },
             usualLabel = averageSeconds?.let { stringResource(R.string.b_onboarding_last_week, durationText(it)) },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppIconStack(apps)
+                Text(
+                    LocalContext.current.resources.appNames(apps.map { it.label }), style = SrType.title.capScale(1.2f), maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Spacer(Modifier.height(16.dp))
         Body(stringResource(if (apps.size > 1) R.string.b_onboarding_after_shared else R.string.b_onboarding_after))
         Spacer(Modifier.height(16.dp))
@@ -307,16 +314,13 @@ fun KeeperStep(state: OnboardingUiState, onCloud: (Boolean) -> Unit, onBack: () 
 @Composable
 private fun PermissionsStep(onBack: () -> Unit, onFinished: () -> Unit, look: KeeperLook) {
     val permissions = rememberPermissions()
-    StepPage(OnboardingStep.PERMISSIONS, onBack, field = Field.Day) {
+    StepPage(OnboardingStep.PERMISSIONS, onBack, field = Field.Day, dock = { PermissionsFooter(permissions.state, permissions.allow, onFinished) }) {
         PermissionsKeeper(permissions.state, look)
         Headline(stringResource(R.string.b_onboarding_permissions), Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(8.dp))
         Body(stringResource(R.string.b_onboarding_permissions_text))
         Spacer(Modifier.height(16.dp))
         PermissionRows(permissions.state, permissions.allow, permissions.openAppInfo)
-        Spacer(Modifier.height(24.dp))
-        Spacer(Modifier.weight(1f))
-        PermissionsFooter(permissions.state, permissions.allow, onFinished)
-        Spacer(Modifier.height(16.dp))
+        PermissionsMissing(permissions.state)
     }
 }

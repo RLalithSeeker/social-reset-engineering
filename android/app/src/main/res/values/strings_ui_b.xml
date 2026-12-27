@@ -72,7 +72,6 @@
     <string name="b_limit_a_day">%1$s a day</string>
     <string name="b_limit_usual">Your usual, %1$s</string>
     <string name="b_limit_chip_long">Over 3 hours</string>
-    <string name="b_schedule_closed_for">Closed for</string>
     <string name="b_limit_save">Save limit</string>
     <string name="b_schedule_save">Save schedule</string>
     <string name="b_limit_delete">Delete limit</string>
@@ -422,6 +421,8 @@
     <string name="b_permissions_open">The Keeper, its lock still open</string>
     <string name="b_permissions_shut">The Keeper, its lock closed</string>
     <string name="b_cloud_title">May an AI help %1$s answer?</string>
+    <string name="b_cloud_short">May an AI from Groq help %1$s answer?</string>
+    <string name="b_cloud_what">What is sent?</string>
     <string name="b_cloud_sent">If you say yes, this goes through our server to Groq, a third-party AI service: what you type to %1$s with the messages before it since you said yes, the blocked app’s name and why it is closed, your instructions, goals and approved notes, your Keeper’s settings and the hour of the day.</string>
     <string name="b_cloud_never">Your screen time is never sent to the AI.</string>
     <string name="b_cloud_without">Everything works without it. %1$s then answers from this phone, in simpler words.</string>
@@ -431,4 +432,7 @@
     <string name="b_cloud_switch">AI answers</string>
     <string name="b_cloud_on">On. Replies come from Groq, through our server.</string>
     <string name="b_cloud_off">Off. Replies come from this phone only.</string>
+    <string name="b_limit_usual_mark">your usual</string>
+    <string name="b_first_week_day">Day %1$d of 7</string>
+    <string name="b_first_week_text">Every day adds one band. When it is rolled up, your first week is here.</string>
 </resources>

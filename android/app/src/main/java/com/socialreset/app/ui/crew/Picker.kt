@@ -88,7 +88,7 @@ private fun Tile(personality: Personality, name: String, on: Boolean, awake: Boo
             Modifier.fillMaxWidth().aspectRatio(.86f).graphicsLayer { scaleX = grow; scaleY = grow }
                 .clip(shape).background(Brush.verticalGradient(listOf(look.fieldLit, look.field)))
                 .then(if (on) Modifier.border(3.dp, ink, shape) else Modifier)
-                .padding(start = 9.dp, end = 9.dp, top = 8.dp, bottom = 5.dp),
+                .padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 5.dp),
             awake,
         )
         Text(name, style = SrType.nav, color = ink, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)

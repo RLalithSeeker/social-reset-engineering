@@ -90,14 +90,12 @@ fun PermissionsRoute(onClose: () -> Unit) {
     PageScreen(
         title = stringResource(R.string.b_permissions), onBack = onClose, field = Field.Day,
         hero = { PermissionsKeeper(permissions.state, look) },
+        dock = { PermissionsFooter(permissions.state, permissions.allow, onClose) },
     ) {
         Body(stringResource(R.string.b_permissions_text))
         Spacer(Modifier.height(12.dp))
         PermissionRows(permissions.state, permissions.allow, permissions.openAppInfo)
-        Spacer(Modifier.height(24.dp))
-        Spacer(Modifier.weight(1f))
-        PermissionsFooter(permissions.state, permissions.allow, onClose)
-        Spacer(Modifier.height(16.dp))
+        PermissionsMissing(permissions.state)
     }
 }
 
@@ -265,6 +263,12 @@ private fun SmallLock(icon: Int, shut: Boolean) {
     }
 }
 
+/** What does not work yet, said where the switches are. */
+@Composable
+internal fun PermissionsMissing(state: PermissionsUiState) {
+    if (state.missingRequired.isNotEmpty()) Body(stringResource(R.string.b_permissions_missing), Modifier.padding(top = 16.dp))
+}
+
 /** The next missing switch as the main button, and an honest way out. */
 @Composable
 internal fun PermissionsFooter(state: PermissionsUiState, onAllow: (Permission) -> Unit, onFinish: () -> Unit) {
@@ -273,8 +277,6 @@ internal fun PermissionsFooter(state: PermissionsUiState, onAllow: (Permission) 
         PrimaryButton(stringResource(R.string.b_done), onFinish, Modifier.fillMaxWidth())
         return
     }
-    Body(stringResource(R.string.b_permissions_missing))
-    Spacer(Modifier.height(12.dp))
     PrimaryButton(stringResource(R.string.b_permission_allow_named, stringResource(next.title())), { onAllow(next) }, Modifier.fillMaxWidth())
     Spacer(Modifier.height(8.dp))
     QuietButton(stringResource(R.string.b_permissions_finish_without), onFinish, Modifier.fillMaxWidth())
