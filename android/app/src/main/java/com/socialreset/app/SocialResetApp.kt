@@ -34,6 +34,7 @@ import com.socialreset.app.passes.PassManager
 import com.socialreset.app.people.ProgressSharing
 import com.socialreset.app.platform.PackageCatalog
 import com.socialreset.app.platform.PermissionChecker
+import com.socialreset.app.platform.WakeJob
 import com.socialreset.app.rules.RuleRepository
 import com.socialreset.app.social.ResetCoordinator
 import com.socialreset.app.usage.AndroidUsageEventSource
@@ -60,6 +61,7 @@ class SocialResetApp : Application() {
         container = AppContainer(this)
         AccessibilityEnforcementService.container.value = container
         container.start()
+        WakeJob.schedule(this)
     }
 }
 
