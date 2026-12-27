@@ -14,6 +14,7 @@ import numpy as np  # noqa: E402
 from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 from mathutils import Euler, Matrix, Vector  # noqa: E402
 import keeper as K  # noqa: E402
+import clips  # noqa: E402
 import rig as R  # noqa: E402
 
 PAST = 1.08
@@ -59,6 +60,21 @@ STRIPS = {
 }
 
 
+def friends_key(out, dot, others):
+    """The key alone, with its tip in the keyhole: six pictures while it comes, seven while it turns."""
+    key, parts = clips.make_key()
+    for o in others:
+        o.hide_render = True
+    nose = R.body_matrix(poses()["idle"]) @ Vector((0, -0.42, K.PARAMS["muzzle_center_z"] + 0.015))
+    steps = [(i / 6, 0) for i in range(6)] + [(1, i / 6) for i in range(7)]
+    for i, (come, turn) in enumerate(steps):
+        spin = tilt(0, 0, 38 + 50 * (1 - come)) @ tilt(-16) @ tilt(0, 90 * turn)
+        key.matrix_world = Matrix.Translation(nose) @ spin @ Matrix.Scale(1.25, 4)
+        bpy.context.view_layer.update()
+        R.snap(out / f"key-{i:02d}.png")
+    return {"nose": dot(nose), "count": len(steps)}
+
+
 def main():
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opt = lambda k, d: a[a.index(k) + 1] if k in a else d
@@ -92,12 +108,16 @@ def main():
     meta = {"size": size, "floor": dot((0, 0, 0)), "unit": dot((1, 0, 0))[0] - dot((0, 0, 0))[0], "strips": {}}
     known = out / "meta.json"
     if known.exists():
-        meta["strips"] = json.loads(known.read_text())["strips"]
+        meta |= {k: v for k, v in json.loads(known.read_text()).items() if k in ("strips", "key")}
     middle = [sum((k.place[o] @ Vector(c) for c in o.bound_box), Vector()) / 8 for o in k.eyes]
     left = [m for m in middle if m.x < 0]
     right = [m for m in middle if m.x > 0]
     eyes_at = [sum(s, Vector()) / len(s) for s in (left, right)]
-    for name in opt("--only", ",".join(STRIPS)).split(","):
+    for name in opt("--only", ",".join(STRIPS) + ",key").split(","):
+        if name == "key":
+            meta["key"] = friends_key(out, dot, everything + [tile])
+            known.write_text(json.dumps(meta, indent=1))
+            continue
         start, end, steps, app = STRIPS[name]
         rows = []
         for i in range(steps):

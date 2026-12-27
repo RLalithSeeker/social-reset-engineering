@@ -97,6 +97,7 @@ internal class Painter {
             }
         }
         picture.colorFilter = null
+        if (rig.key < KEY_USED) key(canvas, rig.key, (frame.eyes[0] + frame.eyes[2]) / 2, (frame.eyes[1] + frame.eyes[3]) / 2 + NOSE)
         canvas.restore()
         if (rig.asleep && !rig.calm) dreams(canvas, rig, coat.dark)
         return true
@@ -182,6 +183,20 @@ internal class Painter {
         }
     }
 
+    private fun key(canvas: Canvas, t: Float, x: Float, y: Float) {
+        val come = smooth(.05f, KEY_THERE, t)
+        if (come <= 0) return
+        val i = if (come < 1) (come * Plush.KEY_COMES).toInt() else Plush.KEY_COMES + (smooth(.88f, 1.18f, t) * 6 + .5f).toInt()
+        for (f in Plush.key) Plush.picture(f.n)
+        val frame = Plush.key[i]
+        val size = 1 - smooth(1.22f, KEY_USED, t)
+        canvas.save()
+        canvas.translate(x + 150 * (1 - come), y - 130 * (1 - come) - 24 * sin(PI.toFloat() * come))
+        canvas.scale(size, size)
+        put(canvas, Plush.picture(frame.n), frame.box)
+        canvas.restore()
+    }
+
     /** Three z that rise and fade. A function of time, so there is nothing to keep. */
     private fun dreams(canvas: Canvas, rig: Rig, dark: Boolean) {
         for (i in 0..2) {
@@ -203,6 +218,9 @@ internal class Painter {
     private companion object {
         /** How far past its end the last picture of a strip is. */
         const val PAST = .08f
+
+        /** From the eyes down to the keyhole. */
+        const val NOSE = 14f
         const val Pupil = 0xFF050304.toInt()
         val Cream = Hue.cream.toArgb()
     }

@@ -70,11 +70,26 @@ class RigTest {
     }
 
     @Test
+    fun `a friend's key opens the lock, is used up, and then the app is held out`() {
+        val rig = Rig(Personality.GENTLE.look)
+        rig.strike(Pose.HandOver, Mood.Calm, TailMode.Own)
+        rig.settle()
+        rig.unlock()
+        repeat((KEY_THERE / STEP).toInt()) { rig.step() }
+        assertEquals(Stand.Idle, rig.motion.goal)
+        repeat(110) { rig.step() }
+        assertEquals(Stand.Open, rig.motion.goal)
+        repeat(240) { rig.step() }
+        assertTrue(rig.key.isNaN() && rig.motion.goal == Stand.Offer)
+    }
+
+    @Test
     fun `the file has every strip, and dyeing keeps cream`() {
         val bytes = java.io.File("src/main/assets/${Plush.FILE}").readBytes()
         val line = bytes.indexOf(10)
         val head = kotlinx.serialization.json.Json.decodeFromString<Head>(String(bytes, 0, line))
         for (strip in Strip.entries) assertTrue(strip.key, head.strips.getValue(strip.key).size > 4)
+        assertEquals(Plush.KEY_COMES + 7, head.key.size)
         assertEquals(bytes.size, line + 1 + head.pictures.last().sum())
         val m = dyed(0xFF12858A.toInt())
         fun row(r: Int, c: FloatArray) = m[r * 5] * c[0] + m[r * 5 + 1] * c[1] + m[r * 5 + 2] * c[2]

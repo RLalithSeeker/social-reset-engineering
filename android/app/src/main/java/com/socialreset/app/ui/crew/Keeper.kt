@@ -59,6 +59,11 @@ class KeeperState internal constructor() {
         rig?.land()
     }
 
+    /** A friend said yes. */
+    fun unlock() {
+        rig?.unlock()
+    }
+
     fun nod() {
         rig?.let {
             it.squash.speed -= 4

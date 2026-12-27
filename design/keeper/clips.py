@@ -180,4 +180,5 @@ def main():
             R.snap(HERE / "out" / name / f"{f:04d}.png")
 
 
-main()
+if __name__ == "__main__":
+    main()

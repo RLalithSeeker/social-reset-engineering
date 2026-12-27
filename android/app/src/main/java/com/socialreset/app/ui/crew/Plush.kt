@@ -21,17 +21,17 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 internal class Frame(
-    val n: Int, val box: List<Float>, val eyes: List<Float>, val r: Float, val app: List<Float>? = null, val m: Int = -1, val over: List<Float>? = null,
+    val n: Int, val box: List<Float>, val eyes: List<Float> = emptyList(), val r: Float = 0f, val app: List<Float>? = null, val m: Int = -1, val over: List<Float>? = null,
 )
 
 @Serializable
-internal class Head(val pictures: List<List<Int>>, val strips: Map<String, List<Frame>>)
+internal class Head(val pictures: List<List<Int>>, val strips: Map<String, List<Frame>>, val key: List<Frame>)
 
 /** The pictures of the Keeper, made in Blender by design/keeper. One line of JSON, then one WebP after another. */
 internal object Plush {
     const val FILE = "keeper.bin"
 
-    private class Sheet(val bytes: ByteArray, val start: Int, val pictures: List<List<Int>>, val strips: Map<Strip, List<Frame>>)
+    private class Sheet(val bytes: ByteArray, val start: Int, val pictures: List<List<Int>>, val strips: Map<Strip, List<Frame>>, val key: List<Frame>)
 
     @Volatile
     private var sheet: Sheet? = null
@@ -49,10 +49,14 @@ internal object Plush {
         val bytes = context.assets.open(FILE).use { it.readBytes() }
         val line = bytes.indexOf('\n'.code.toByte())
         val head = Json.decodeFromString<Head>(String(bytes, 0, line))
-        sheet = Sheet(bytes, line + 1, head.pictures, Strip.entries.associateWith { head.strips.getValue(it.key) })
+        sheet = Sheet(bytes, line + 1, head.pictures, Strip.entries.associateWith { head.strips.getValue(it.key) }, head.key)
     }
 
     fun frames(strip: Strip): List<Frame> = sheet!!.strips.getValue(strip)
+
+    /** The key of a friend with its tip at (0, 0): the first [KEY_COMES] while it flies in, the others while it turns. */
+    val key: List<Frame> get() = sheet!!.key
+    const val KEY_COMES = 6
 
     /** The two pictures a Keeper that does not move can be in. */
     fun loadStill(context: Context) {

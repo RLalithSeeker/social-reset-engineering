@@ -44,8 +44,13 @@ internal const val TAU = (PI * 2).toFloat()
 internal const val STEP = 1f / 120f
 internal const val NODES = 20
 
-/** The body without arms and tail, in stage units. */
 internal const val BANDS = 11f
+
+/** Seconds until the key is in the keyhole, and until it has turned and is used up. */
+internal const val KEY_THERE = .72f
+internal const val KEY_USED = 1.42f
+
+/** The body without arms and tail, in stage units. */
 internal const val W = 130f
 internal const val H = 132f
 
@@ -128,6 +133,9 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
     var tail: TailMode = TailMode.Own
     var pin: Pin? = null
     var bands = BANDS
+    /** Seconds since a friend's key set off. NaN: there is none. */
+    var key = Float.NaN
+        private set
     /** Bands from this one on are dark. */
     var litBands = Int.MAX_VALUE
     var tailWidth = 23f
@@ -174,6 +182,20 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         if (next === look) return
         look = next
         jump(420f)
+    }
+
+    /** The key of a friend comes, turns in the keyhole and is used up. The lock springs open, then the app is held out. */
+    fun unlock() {
+        if (!calm) key = 0f
+    }
+
+    private fun turnKey() {
+        if (key.isNaN()) return
+        val before = key
+        key += STEP
+        if (before < KEY_THERE && key >= KEY_THERE) squash.speed -= 2.5f
+        if (before < KEY_USED && key >= KEY_USED) jump(480f)
+        if (key > 2.7f) key = Float.NaN
     }
 
     /** Takes a pose. Nothing jumps: the springs carry the body over. */
@@ -248,6 +270,7 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
             springs[i].speed = other.springs[i].speed
         }
         motion.adopt(other.motion)
+        key = other.key
         val k = scale.v / other.scale.v
         for (i in 0 until NODES) {
             nodeX[i] = x.v + (other.nodeX[i] - other.x.v) * k
@@ -309,6 +332,7 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
     private fun stand(): Stand {
         val shackle = (tail as? TailMode.Lock)?.open == true
         return when {
+            hands == Hands.Offer && !key.isNaN() -> if (key < KEY_USED) Stand.Idle else Stand.Open
             pin != null || tail is TailMode.Progress && !lying || tail == TailMode.Hang && !lying -> when (hands) {
                 Hands.Hug -> Stand.BareHug
                 Hands.Up, Hands.Wave -> Stand.BareOpen
@@ -341,6 +365,7 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         }
         lean.v = lean.v.coerceIn(-.55f, .55f)
         shake(calmness)
+        turnKey()
         motion.go(stand())
         motion.step(calm)
         stepTail()

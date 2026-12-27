@@ -64,11 +64,17 @@ def main():
                     row["over"] = put(over, box)
             rows.append(row)
         strips[name] = rows
+    # The key: its boxes count from the keyhole, not from the floor.
+    fx, fy = meta["key"]["nose"]
+    key = []
+    for i in range(meta["key"]["count"]):
+        im = Image.open(SRC / f"key-{i:02d}.png").convert("RGBA")
+        key.append({"n": len(blobs), "box": put(im, im.getchannel("A").getbbox())})
     pos, table = 0, []
     for b in blobs:
         table.append([pos, len(b)])
         pos += len(b)
-    head = json.dumps({"pictures": table, "strips": strips}, separators=(",", ":")).encode()
+    head = json.dumps({"pictures": table, "strips": strips, "key": key}, separators=(",", ":")).encode()
     out = Path(sys.argv[1]) / "keeper.bin"
     out.write_bytes(head + b"\n" + b"".join(blobs))
     print(out, round(out.stat().st_size / 1e6, 2), "MB", len(blobs), "pictures")

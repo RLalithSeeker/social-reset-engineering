@@ -59,6 +59,8 @@ import com.socialreset.app.ui.checkin.TalkHands
 import com.socialreset.app.ui.checkin.TalkWords
 import com.socialreset.app.ui.crew.HAND_FLOOR
 import com.socialreset.app.ui.crew.HandOver
+import com.socialreset.app.ui.crew.KEY_THERE
+import com.socialreset.app.ui.crew.KEY_USED
 import com.socialreset.app.ui.crew.Keeper
 import com.socialreset.app.ui.crew.KeeperState
 import com.socialreset.app.ui.crew.KeeperThumb
@@ -101,6 +103,7 @@ import com.socialreset.app.ui.theme.Hue
 import com.socialreset.app.ui.theme.LocalField
 import com.socialreset.app.ui.theme.Springs
 import com.socialreset.app.ui.theme.SrType
+import com.socialreset.app.ui.theme.reducedMotion
 import com.socialreset.app.ui.theme.tnum
 import java.time.Instant
 import java.time.ZoneId
@@ -192,6 +195,7 @@ fun BlockScreen(ui: BlockUi, actions: BlockActions, onCloud: (Boolean) -> Unit =
 @Composable
 private fun DoorScene(ui: BlockUi, actions: BlockActions, onCloud: (Boolean) -> Unit) {
     val moment = ui.moment()
+    val calm = reducedMotion()
     val keeper = rememberKeeperState()
     val haptics = rememberHaptics()
     LaunchedEffect(moment) {
@@ -201,7 +205,16 @@ private fun DoorScene(ui: BlockUi, actions: BlockActions, onCloud: (Boolean) -> 
                 keeper.land()
                 haptics.play(Feel.Thud)
             }
-            Moment.Slipped, Moment.Vouched -> haptics.play(Feel.Success)
+            Moment.Slipped -> haptics.play(Feel.Success)
+            Moment.Vouched -> {
+                keeper.unlock()
+                if (!calm) {
+                    delay((KEY_THERE * 1000).toLong())
+                    haptics.play(Feel.Clack)
+                    delay(((KEY_USED - KEY_THERE) * 1000).toLong())
+                }
+                haptics.play(Feel.Success)
+            }
             else -> Unit
         }
     }
