@@ -19,6 +19,7 @@ import com.socialreset.app.notifications.AppNotifier
 import com.socialreset.app.pairing.PairingInvite
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.DailyLimit
+import com.socialreset.app.ui.crew.Plush
 import com.socialreset.app.ui.people.PairingMode
 import com.socialreset.app.ui.theme.SocialResetTheme
 import java.io.InputStream
@@ -38,11 +39,13 @@ import java.util.Enumeration
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** The real app container behind the real shell; only the hardware keystore is replaced. */
@@ -51,6 +54,10 @@ import org.robolectric.annotation.Config
 class AppShellTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** Their file opens in the background, and only on a phone does that end on the main thread. */
+    @Before
+    fun pictures() = Plush.loadStill(RuntimeEnvironment.getApplication())
 
     private lateinit var nav: NavHostController
     private var arrival by mutableStateOf<Arrival?>(null)

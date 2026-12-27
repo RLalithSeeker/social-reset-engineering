@@ -151,13 +151,15 @@ fun rememberAppItem(packageName: String, label: String): KeeperItem {
     }
 }
 
-/** The baked body. Null for the moment it takes to make it, off the main thread. */
+/** What this creature wears. Null for the moment it takes to open the pictures, off the main thread. */
 @Composable
-internal fun rememberBody(look: KeeperLook, dark: Boolean, fine: Boolean = true): Body? {
-    val made by produceState(Felt.bodyOrNull(look, dark, fine), look, dark, fine) {
-        value = Felt.bodyOrNull(look, dark, fine) ?: withContext(Dispatchers.Default) { Felt.body(look, dark, fine) }
+internal fun rememberCoat(look: KeeperLook, dark: Boolean): Coat? {
+    val context = LocalContext.current
+    val open by produceState(Plush.loaded) {
+        if (!value) withContext(Dispatchers.IO) { Plush.loadStill(context) }
+        value = true
     }
-    return made
+    return remember(look, dark, open) { if (open) Coat(look, dark) else null }
 }
 
 internal fun DrawScope.native(block: Canvas.() -> Unit) = drawIntoCanvas {
@@ -184,11 +186,10 @@ fun Keeper(
     description: String? = null,
 ) {
     val calm = reducedMotion()
-    val body = rememberBody(look, LocalField.current.dark)
+    val coat = rememberCoat(look, LocalField.current.dark)
     val painter = remember { Painter() }
-    val seat = remember { Spring(1f, 300f, 12f) }
     val rig = remember(state) {
-        Rig(look, calm, start = look.w % 7).apply {
+        Rig(look, calm, start = look.manner.ordinal * .9f).apply {
             strike(pose, mood, tail)
             settle()
             state.rig?.let(::adopt)
@@ -198,12 +199,8 @@ fun Keeper(
     SideEffect {
         rig.become(look)
         rig.strike(pose, mood, tail)
-        rig.onLand = { seat.speed -= 7 }
     }
-    val frame = rememberTicker(look, pose, mood, tail, item, running = alive) {
-        rig.step()
-        seat.step(calm)
-    }
+    val frame = rememberTicker(look, pose, mood, tail, item, running = alive) { rig.step() }
     val haptics = rememberHaptics()
     val poked by rememberUpdatedState(onPoke)
     val touch = if (onPoke == null) Modifier else Modifier.pointerInput(rig) {
@@ -222,12 +219,12 @@ fun Keeper(
     }
     Canvas(modifier.then(touch).clearAndSetSemantics { if (description != null) contentDescription = description }.graphicsLayer { }) {
         frame.longValue
-        val skin = body ?: return@Canvas
+        val worn = coat ?: return@Canvas
         val u = unitOf(size)
         native {
             translate(size.width / 2, size.height - FLOOR * u)
             scale(u, u)
-            painter.draw(this, rig, skin, item?.picture, under = pose == Pose.SitOnItem, seat = seat.v)
+            painter.draw(this, rig, worn, item?.picture)
         }
     }
 }
@@ -255,17 +252,18 @@ private object Portraits {
     fun ready(look: KeeperLook, dark: Boolean): Bitmap? = cache.get(look to dark)
 
     /** One still frame of the whole creature. */
-    fun make(look: KeeperLook, dark: Boolean): Bitmap = ready(look, dark) ?: run {
+    fun make(context: Context, look: KeeperLook, dark: Boolean): Bitmap = ready(look, dark) ?: run {
+        Plush.loadStill(context)
         val k = 1.6f
         val bitmap = Bitmap.createBitmap(((STAGE_W + 2 * AIR) * k).toInt(), ((STAGE_H + AIR) * k).toInt(), Bitmap.Config.ARGB_8888)
-        val rig = Rig(look, calm = true, start = look.w % 7).apply {
+        val rig = Rig(look, calm = true, start = look.manner.ordinal * .9f).apply {
             strike(Pose.Sit, Mood.Calm, TailMode.Own)
             settle()
         }
         val canvas = Canvas(bitmap)
         canvas.translate(bitmap.width / 2f, bitmap.height - FLOOR * k)
         canvas.scale(k, k)
-        Painter().draw(canvas, rig, Felt.body(look, dark, fine = false))
+        Painter().draw(canvas, rig, Coat(look, dark))
         bitmap.also { cache.put(look to dark, it) }
     }
 }
@@ -275,8 +273,9 @@ private object Portraits {
 fun KeeperThumb(look: KeeperLook, modifier: Modifier = Modifier, awake: Boolean = false) {
     if (awake) return Keeper(look, modifier, onPoke = null)
     val dark = LocalField.current.dark
+    val context = LocalContext.current
     val portrait by produceState(Portraits.ready(look, dark), look, dark) {
-        value = withContext(Dispatchers.Default) { Portraits.make(look, dark) }
+        value = withContext(Dispatchers.Default) { Portraits.make(context, look, dark) }
     }
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
     val area = remember { RectF() }

@@ -17,12 +17,15 @@ import com.socialreset.app.passes.PassSource
 import com.socialreset.app.rules.BlockCause
 import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.testing.CHAT
+import com.socialreset.app.ui.crew.Plush
 import com.socialreset.app.ui.theme.SocialResetTheme
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 private const val NOW = 1_770_000_000L
@@ -32,6 +35,10 @@ private const val NOW = 1_770_000_000L
 class BlockScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** Their file opens in the background, and only on a phone does that end on the main thread. */
+    @Before
+    fun pictures() = Plush.loadStill(RuntimeEnvironment.getApplication())
 
     private val calls = mutableListOf<String>()
     private val cause = BlockCause.LimitReached(DailyLimit("Chat", listOf(CHAT), 45), 2700)

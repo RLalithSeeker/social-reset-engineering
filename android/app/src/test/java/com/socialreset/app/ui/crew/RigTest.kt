@@ -20,21 +20,70 @@ class RigTest {
                 repeat(90) { rig.step() }
                 val name = "$who $pose $tail calm=$calm"
                 assertTrue(name, rig.squash.v in .6f..1.5f && abs(rig.lean.v) <= .55f)
-                assertTrue(name, rig.ringX.all { abs(it) <= 40 } && rig.ringY.all { abs(it) <= 40 })
+                assertTrue(name, rig.motion.way.v in -.4f..1.4f)
                 assertTrue(name, rig.nodeX.all { abs(it) < 500 } && rig.nodeY.all { abs(it) < 700 })
             }
         }
     }
 
     @Test
-    fun `the shackle closes on the body and opens away from it`() {
-        val rig = Rig(Personality.GENTLE.look)
-        rig.strike(Pose.Hold, Mood.Calm, TailMode.Lock())
-        repeat(360) { rig.step() }
-        val shut = rig.nodeY[NODES - 1]
-        rig.strike(Pose.Hold, Mood.Calm, TailMode.Lock(open = true))
-        repeat(360) { rig.step() }
-        assertTrue("$shut ${rig.nodeY[NODES - 1]}", rig.nodeY[NODES - 1] < shut - 20)
+    fun `every stand is reached, and only over strips that join`() {
+        for (from in Stand.entries) for (to in Stand.entries) {
+            val motion = Motion()
+            motion.go(from)
+            motion.settle()
+            motion.go(to)
+            var strip = motion.strip
+            repeat(600) {
+                motion.step(calm = false)
+                if (motion.strip != strip) assertTrue("$from to $to: $strip, ${motion.strip}", motion.strip.has(strip.from) || motion.strip.has(strip.to))
+                strip = motion.strip
+            }
+            assertTrue("$from to $to stays at ${motion.strip} ${motion.way.v}", motion.there)
+        }
+    }
+
+    @Test
+    fun `with reduced motion a stand is there at once`() {
+        val rig = Rig(Personality.GENTLE.look, calm = true)
+        rig.strike(Pose.KeepWatch, Mood.Calm, TailMode.Own)
+        rig.step()
+        assertTrue(rig.motion.there && rig.motion.goal == Stand.Sleep)
+    }
+
+    /** The way every screen asks for it: shut, asleep around an app, counting, and open. */
+    @Test
+    fun `poses, moods and tails end in the right stand`() {
+        fun stand(pose: Pose, mood: Mood = Mood.Calm, tail: TailMode = TailMode.Own) = Rig(Personality.BLUNT.look).run {
+            strike(pose, mood, tail)
+            settle()
+            motion.goal
+        }
+        assertEquals(Stand.Idle, stand(Pose.Sit))
+        assertEquals(Stand.Unlocked, stand(Pose.Sit, tail = TailMode.Lock(open = true)))
+        assertEquals(Stand.HugOpen, stand(Pose.Hold, tail = TailMode.Lock(open = true)))
+        assertEquals(Stand.Hug, stand(Pose.Hold, tail = TailMode.Lock()))
+        assertEquals(Stand.Listen, stand(Pose.Hold, Mood.Listen))
+        assertEquals(Stand.BareHug, stand(Pose.Hold, tail = TailMode.Progress(.5f)))
+        assertEquals(Stand.Sleep, stand(Pose.KeepWatch, tail = TailMode.Progress(.5f)))
+        assertEquals(Stand.Bare, stand(Pose.Perch))
+    }
+
+    @Test
+    fun `the file has every strip, and dyeing keeps cream`() {
+        val bytes = java.io.File("src/main/assets/${Plush.FILE}").readBytes()
+        val line = bytes.indexOf(10)
+        val head = kotlinx.serialization.json.Json.decodeFromString<Head>(String(bytes, 0, line))
+        for (strip in Strip.entries) assertTrue(strip.key, head.strips.getValue(strip.key).size > 4)
+        assertEquals(bytes.size, line + 1 + head.pictures.last().sum())
+        val m = dyed(0xFF12858A.toInt())
+        fun row(r: Int, c: FloatArray) = m[r * 5] * c[0] + m[r * 5 + 1] * c[1] + m[r * 5 + 2] * c[2]
+        val cream = floatArrayOf(249f, 228f, 212f)
+        val fur = floatArrayOf(208f, 38f, 42f)
+        for (r in 0..2) {
+            assertEquals(cream[r], row(r, cream), .5f)
+            assertEquals(floatArrayOf(18f, 133f, 138f)[r], row(r, fur), .5f)
+        }
     }
 
     @Test

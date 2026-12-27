@@ -325,7 +325,7 @@ private val UnderBubble: Dp = 30.dp
 private val COMPANY: Dp = 190.dp
 
 /**
- * The Keeper with the app: it falls in, hugs it, listens, offers it, or sits down on it.
+ * The Keeper with the app: it falls in, hugs it, listens, offers it, or lies down around it.
  * [handUnit] is the size of one HandOver unit while it walks to that place, in a room [high].
  */
 @Composable
@@ -393,7 +393,7 @@ private fun Guard(moment: Moment, ui: BlockUi, keeper: KeeperState, handUnit: Dp
                 translationY = -above.value * size.height * 2.2f - lift.toPx()
             },
             pose = when (moment) {
-                Moment.Held -> Pose.SitOnItem
+                Moment.Held -> Pose.KeepWatch
                 Moment.Offer, Moment.Slipped, Moment.Vouched -> Pose.HandOver
                 else -> Pose.Hold
             },

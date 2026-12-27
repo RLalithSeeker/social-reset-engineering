@@ -118,7 +118,7 @@ fun FocusClimb(
         LocalClimbGround provides if (share > DARK_GROUND || dimmed) Field.Night else Field.Day,
     ) {
         BarIcons(night)
-        val body = rememberBody(look, night)
+        val coat = rememberCoat(look, night)
         val calm = reducedMotion()
         val haptics = rememberHaptics()
         val climb = remember(minutesTotal, look) { Climb(look, minutesTotal.coerceIn(1, 240), calm) }
@@ -145,7 +145,7 @@ fun FocusClimb(
             Canvas(Modifier.matchParentSize().clearAndSetSemantics { }.graphicsLayer { }) {
                 frame.longValue
                 climb.resize(size, density)
-                native { climb.draw(this, body) }
+                native { climb.draw(this, coat) }
             }
             content()
         }
@@ -233,7 +233,6 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
     private fun release() {
         rig.pin = null
         rig.hanging = false
-        rig.dangling = false
         rig.asleep = false
         rig.rotTo = Float.NaN
         rig.leanTo = Float.NaN
@@ -241,7 +240,6 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         rig.gazeX = 0f
         rig.gazeY = -1f
         rig.hands = Hands.Up
-        rig.bearing = Bearing.Flag
         rig.mood = Mood.Joy
         rig.x.tune(60f, 11f)
         rig.y.tune(60f, 11f)
@@ -320,7 +318,7 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         camX.to = lerp(ax, bx, q) + if (q > 0 && !rising) (hx - ax) * .45f else 0f
         camY.to = lerp(ay, by, q) + 140
         rig.x.to = screenX(hx)
-        rig.y.to = screenY(hy) + rig.look.h * .72f
+        rig.y.to = screenY(hy) + H * .72f
         pin.x = screenX(sx)
         pin.y = screenY(sy)
         pin.k = if (rising) 1500f else 2400f
@@ -329,7 +327,7 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         rig.squashTo = if (q > 0) 1.12f else 1.07f
         rig.asleep = paused
         rig.mood = if (q > .4f) Mood.Joy else Mood.Calm
-        rig.hands = if (!paused && q > .4f) Hands.Up else Hands.Hang
+        rig.hands = if (!paused && q > .4f) Hands.Up else Hands.Rest
         rig.gazeX = if (q > 0) sign(bx - ax) * .8f else Float.NaN
         rig.gazeY = if (q > 0) -.9f else Float.NaN
     }
@@ -362,7 +360,7 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
         if (clouds > .02f) sky.clouds(canvas, w, h, t, 4, clouds, camX.v, camY.v)
     }
 
-    fun draw(canvas: Canvas, body: Body?) {
+    fun draw(canvas: Canvas, coat: Coat?) {
         canvas.scale(px, px)
         world(canvas, smooth(.42f, .8f, share))
         if (dim.v > .01f) {
@@ -370,7 +368,7 @@ private class Climb(look: KeeperLook, val count: Int, private val calm: Boolean)
             canvas.drawRect(0f, 0f, w, h, fill)
         }
         if (finished < 0) bigStar(canvas, pin.x, pin.y, 20 * glow.v)
-        body?.let { painter.draw(canvas, rig, it) }
+        coat?.let { painter.draw(canvas, rig, it) }
     }
 
     /** Sun by day, moon by night. */

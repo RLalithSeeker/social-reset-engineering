@@ -84,7 +84,7 @@ fun TailDial(
     corner: @Composable () -> Unit = {},
 ) {
     val calm = reducedMotion()
-    val body = rememberBody(look, LocalField.current.dark)
+    val coat = rememberCoat(look, LocalField.current.dark)
     val painter = remember { Painter() }
     val digits = rememberDigits(420f, 28f)
     val haptics = rememberHaptics()
@@ -119,7 +119,6 @@ fun TailDial(
                 length.step(calm)
                 over[0] *= exp(-STEP * 14)
             }
-            val low = length.to <= range.first
             val tip = top + length.v * perMinute + over[0]
             rig.pin?.let {
                 it.x = tailX
@@ -130,9 +129,7 @@ fun TailDial(
             rig.mood = if (over[0] > 2 || dragging && length.v > range.last * .7f) Mood.Strain else Mood.Calm
             rig.hands = when {
                 over[0] > 2 -> Hands.Up
-                dragging -> Hands.Grab
-                low -> Hands.Cover
-                else -> Hands.Sit
+                else -> Hands.Rest
             }
             rig.squashTo = if (dragging) 1 + over[0] * .004f else Float.NaN
             rig.gazeX = if (dragging) 0f else Float.NaN
@@ -195,10 +192,10 @@ fun TailDial(
                 Brush.verticalGradient(listOf(Hue.goldHi, Hue.goldLo), (ledge - 4) * d, (ledge + 12) * d), Offset((tailX - 58) * d, (ledge - 4) * d),
                 Size(116 * d, 15 * d), CornerRadius(7.5f * d),
             )
-            val skin = body ?: return@Canvas
+            val worn = coat ?: return@Canvas
             native {
                 scale(d, d)
-                painter.draw(this, rig, skin)
+                painter.draw(this, rig, worn)
             }
             // A ring around the tip says: this is what you pull.
             val tip = Offset(rig.nodeX[NODES - 1] * d, rig.nodeY[NODES - 1] * d)
@@ -288,7 +285,6 @@ fun TailDial(
 
 /** Sits on the ledge with its legs over the edge and the tail pulled down in front. */
 private fun Rig.raw(x: Float, y: Float) {
-    dangling = true
     shadow = false
     fromRump = true
     tailWidth = 40f

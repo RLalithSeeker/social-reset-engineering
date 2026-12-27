@@ -21,6 +21,7 @@ import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.testing.CHAT
 import com.socialreset.app.testing.FakeRules
 import com.socialreset.app.testing.testDatabase
+import com.socialreset.app.ui.crew.Plush
 import com.socialreset.app.ui.theme.SocialResetTheme
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -35,10 +36,12 @@ import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -129,6 +132,10 @@ class FocusViewModelTest {
 class FocusScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** Their file opens in the background, and only on a phone does that end on the main thread. */
+    @Before
+    fun pictures() = Plush.loadStill(RuntimeEnvironment.getApplication())
 
     private val calls = mutableListOf<String>()
 

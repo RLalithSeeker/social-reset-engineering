@@ -159,7 +159,7 @@ private fun ProtectionStrip(protection: Protection, onFix: () -> Unit) {
     )
 }
 
-/** Its tail is the shackle: shut while a rule closes something. It sits on the app that is used up. */
+/** Its tail is the shackle: shut while a rule closes something. It holds the app that is used up. */
 @Composable
 private fun ClosedNow(state: LimitsUiState, look: KeeperLook) {
     val usedUp = state.limits.filter {
@@ -174,7 +174,7 @@ private fun ClosedNow(state: LimitsUiState, look: KeeperLook) {
             Modifier.weight(1f), color = LocalField.current.ink, style = SrType.headlineSmall.capScale(1.2f),
         )
         Keeper(
-            look, Modifier.size(150.dp, 188.dp), if (app == null) Pose.Sit else Pose.SitOnItem,
+            look, Modifier.size(150.dp, 188.dp), if (app == null) Pose.Sit else Pose.Hold,
             tail = TailMode.Lock(open = closing == 0), item = app?.let { rememberAppItem(it.packageName, it.label) },
         )
     }

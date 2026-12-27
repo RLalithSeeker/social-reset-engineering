@@ -94,7 +94,7 @@ fun FocusLaunch(
     note: String? = null,
 ) {
     val calm = reducedMotion()
-    val body = rememberBody(look, LocalField.current.dark)
+    val coat = rememberCoat(look, LocalField.current.dark)
     val painter = remember { Painter() }
     val digits = rememberDigits(420f, 27f)
     val haptics = rememberHaptics()
@@ -118,9 +118,8 @@ fun FocusLaunch(
         val reach = free - 30
         val rig = remember(mid, high) {
             Rig(look, calm).apply {
-                dangling = true
                 shadow = false
-                hands = Hands.Hang
+                hands = Hands.Rest
                 place(mid, rest, .82f)
                 pin = Pin(mid, 26f, hook = 15f, damp = .4f)
                 y.tune(120f, 12f)
@@ -147,7 +146,7 @@ fun FocusLaunch(
                 spring.to = free
             } else {
                 rig.y.to = rest + pull[0]
-                rig.hands = if (dragging) Hands.Up else Hands.Hang
+                rig.hands = if (dragging) Hands.Up else Hands.Rest
                 rig.mood = if (pull[0] > reach * .7f) Mood.Strain else if (dragging) Mood.Joy else Mood.Calm
                 rig.squashTo = if (dragging) 1 + pull[0] * .0009f else Float.NaN
                 rig.gazeY = if (dragging) 1f else Float.NaN
@@ -197,7 +196,7 @@ fun FocusLaunch(
                 fill.shader = StarLight
                 drawPath(star, fill)
                 restore()
-                body?.let { painter.draw(this, rig, it) }
+                coat?.let { painter.draw(this, rig, it) }
             }
         }
         Box(

@@ -15,7 +15,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** What the Keeper does with its body. */
-enum class Pose { Sit, Hold, HandOver, SitOnItem, Sleep, Climb, Wave, Perch }
+enum class Pose {
+    Sit, Hold, HandOver,
+
+    /** Lies asleep with its tail around the app. */
+    KeepWatch,
+    Sleep, Climb, Wave, Perch,
+}
 
 enum class Mood { Calm, Listen, Strain, Joy, Wary }
 
@@ -36,8 +42,12 @@ sealed interface TailMode {
 
 internal const val TAU = (PI * 2).toFloat()
 internal const val STEP = 1f / 120f
-internal const val RING = 28
 internal const val NODES = 20
+
+/** The body without arms and tail, in stage units. */
+internal const val BANDS = 11f
+internal const val W = 130f
+internal const val H = 132f
 
 internal fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 internal fun unit(v: Float) = v.coerceIn(0f, 1f)
@@ -78,14 +88,15 @@ internal class Spring(var v: Float, var k: Float, var c: Float) {
 internal class Pin(var x: Float, var y: Float, var hook: Float = 0f, var sag: Float = 0f, var side: Float = 0f, var k: Float = 2200f, var damp: Float = .45f, var wave: Float = 0f)
 
 /**
- * The body as physics: a soft ring, a whip of a tail and a face, all springs. Everything the outside sets is a target.
- * Origin of the local space is between the feet, up is negative. Allocates nothing while it runs.
+ * The body as physics: weight, a tail that whips and a look that wanders, all springs. Everything the outside sets is a target.
+ * [motion] says which picture of the body to show. The origin is between the feet, up is negative. Allocates nothing while it runs.
  */
 internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0f) {
     var look = look
         private set
     var t = start
 
+    val motion = Motion()
     val x = Spring(0f, 190f, 19f)
     val y = Spring(0f, 190f, 19f)
     val scale = Spring(1f, 170f, 20f)
@@ -96,64 +107,40 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
     val lookY = Spring(0f, 170f, 20f)
     val lid = Spring(look.lid, 260f, 26f)
     val pupil = Spring(1f, 180f, 14f)
-    val mouth = Spring(0f, 420f, 22f)
-    val smile = Spring(.25f, 140f, 16f)
-    val handLX = Spring(-look.w * .5f, 240f, 18f)
-    val handLY = Spring(-look.h * .2f, 240f, 18f)
-    val handRX = Spring(look.w * .5f, 240f, 18f)
-    val handRY = Spring(-look.h * .2f, 240f, 18f)
-    val open = Spring(0f, 260f, 11f)
     val itemX = Spring(0f, 320f, 22f)
     val itemY = Spring(0f, 320f, 22f)
     val extend = Spring(1f, 200f, 20f)
     private val lifted = Spring(0f, 60f, 12f)
-    /** Height of what it sits on. */
-    val raised = Spring(0f, 380f, 25f)
-    private val springs = arrayOf(
-        x, y, scale, rot, squash, lean, lookX, lookY, lid, pupil, mouth, smile, handLX, handLY, handRX, handRY, open, itemX, itemY, extend, lifted, raised,
-    )
-
-    val ringX = FloatArray(RING)
-    val ringY = FloatArray(RING)
-    private val ringVX = FloatArray(RING)
-    private val ringVY = FloatArray(RING)
-    private val forceX = FloatArray(RING)
-    private val forceY = FloatArray(RING)
-    val restX = FloatArray(RING)
-    val restY = FloatArray(RING)
+    private val springs = arrayOf(x, y, scale, rot, squash, lean, lookX, lookY, lid, pupil, itemX, itemY, extend, lifted)
 
     val nodeX = FloatArray(NODES)
     val nodeY = FloatArray(NODES)
     private val nodeVX = FloatArray(NODES)
     private val nodeVY = FloatArray(NODES)
 
-    /** Results of [bend], [world] and [tailAt]. */
+    /** Results of [bend] and [world]. */
     var outX = 0f
         private set
     var outY = 0f
         private set
 
-    var hands = look.hands
-    var bearing: Bearing? = look.bearing
+    var hands = Hands.Rest
     var tail: TailMode = TailMode.Own
     var pin: Pin? = null
-    var bands = look.bands.toFloat()
+    var bands = BANDS
     /** Bands from this one on are dark. */
     var litBands = Int.MAX_VALUE
     var tailWidth = 23f
     var mood = Mood.Calm
     var asleep = false
+    /** Eyes closed over the app it keeps. */
     var humming = false
-    var dangling = false
-    var walking = false
     /** Swings from its head instead of standing on its feet. */
     var hanging = false
     var busy = false
     var fromRump = false
+    private var lying = false
     var shadow = true
-    /** The one size this body fits its stage with. */
-    var fits = 1f
-        private set
     /** The eyes follow this, -1..1 each. NaN: they wander. */
     var gazeX = Float.NaN
     var gazeY = Float.NaN
@@ -167,18 +154,12 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         private set
     var lift = 0f
         private set
-    var footTap = 0f
-        private set
-    /** Set to be told about a landing after [jump]. */
-    var onLand: (() -> Unit)? = null
-
-    private var nextBlink = 1.5f + hash(start + look.w) * 2
+    private var nextBlink = 1.5f + hash(start + look.manner.ordinal) * 2
     private var glance = -1
     private var glanceX = 0f
     private var glanceY = 0f
     private var talk = 0f
     private var poked = 0f
-    private var pokes = 0
     private var hop = 0f
     private var hopSpeed = 0f
     private var known = false
@@ -188,38 +169,11 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
     private var lastVY = 0f
     private var freshTail = true
 
-    init {
-        outline()
-    }
-
     /** Another body slips into the same motion. */
     fun become(next: KeeperLook) {
         if (next === look) return
         look = next
-        outline()
-        hands = next.hands
-        bearing = next.bearing
-        bands = next.bands.toFloat()
         jump(420f)
-    }
-
-    private fun outline() {
-        val tall = when (look.bearing) {
-            Bearing.Hook -> 1.45f
-            Bearing.Wag -> 1.9f
-            Bearing.Flag -> 1.68f
-            else -> 1.5f
-        }
-        fits = min(1f, 222 / (look.h * tall))
-        for (i in 0 until RING) {
-            val a = -TAU / 4 + i / RING.toFloat() * TAU
-            val c = cos(a)
-            val s = sin(a)
-            val n = 2 / if (s > 0) max(look.round, 3.4f) else look.round
-            val py = sign(s) * abs(s).pow(n) * look.h / 2
-            restX[i] = sign(c) * abs(c).pow(n) * look.w / 2 * (1 + look.taper * (py / look.h) * 1.6f)
-            restY[i] = py - look.h / 2
-        }
     }
 
     /** Takes a pose. Nothing jumps: the springs carry the body over. */
@@ -227,58 +181,39 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         val mode = when {
             wanted != TailMode.Own -> wanted
             pose == Pose.Perch -> TailMode.Hang
-            pose == Pose.Hold || pose == Pose.SitOnItem -> TailMode.Lock()
-            pose == Pose.HandOver -> TailMode.Lock(open = true)
             else -> TailMode.Own
         }
         mood = feeling
         asleep = pose == Pose.Sleep
-        humming = pose == Pose.SitOnItem && feeling == Mood.Calm
-        busy = pose == Pose.Hold || pose == Pose.HandOver || pose == Pose.SitOnItem || pose == Pose.Climb
-        dangling = pose == Pose.Perch || pose == Pose.Climb
-        shadow = !dangling
+        humming = pose == Pose.KeepWatch
+        lying = asleep || humming
+        busy = pose == Pose.Hold || pose == Pose.HandOver || pose == Pose.Climb
+        shadow = pose != Pose.Perch && pose != Pose.Climb
         hanging = pose == Pose.Climb
         fromRump = mode == TailMode.Hang
         hands = when (pose) {
-            Pose.Sit -> look.hands
             Pose.Hold -> Hands.Hug
-            Pose.HandOver -> Hands.Hold
-            Pose.SitOnItem, Pose.Sleep -> Hands.Lap
-            Pose.Climb -> if (feeling == Mood.Joy) Hands.Up else Hands.Hang
+            Pose.HandOver -> Hands.Offer
+            Pose.Climb -> if (feeling == Mood.Joy) Hands.Up else Hands.Rest
             Pose.Wave -> Hands.Wave
-            Pose.Perch -> if (feeling == Mood.Strain) Hands.Up else Hands.Sit
+            Pose.Perch -> if (feeling == Mood.Strain) Hands.Up else Hands.Rest
+            Pose.Sit, Pose.Sleep, Pose.KeepWatch -> Hands.Rest
         }
-        bearing = if (pose == Pose.Wave && look.bearing == Bearing.Arch) Bearing.Flag else look.bearing
-        val shut = mode is TailMode.Lock && !mode.open || mode == TailMode.Own
-        if (shut) open.tune(420f, 17f) else open.tune(260f, 11f)
-        open.to = if (shut) 0f else 1f
         if (mode is TailMode.Progress) {
             if (tail !is TailMode.Progress) extend.v = .3f
             bands = mode.bands.toFloat()
             litBands = ceil(unit(mode.fraction) * mode.bands - .001f).toInt()
             tailWidth = 21f
         } else {
-            bands = look.bands.toFloat()
+            bands = BANDS
             litBands = Int.MAX_VALUE
             tailWidth = 23f
         }
         tail = mode
-        val seat = if (pose == Pose.SitOnItem) 40f else 0f
-        if (seat != raised.to) {
-            raised.to = seat
-            if (seat > 0) jump(420f)
-        }
-        // The open shackle and the tail that counts stand higher than the shut one: the whole creature stays on its stage.
-        val room = when {
-            mode is TailMode.Lock && mode.open -> .88f
-            mode is TailMode.Progress && pose == Pose.Hold -> .78f
-            else -> 1f
-        }
-        scale.to = fits * room * when (pose) {
-            Pose.SitOnItem -> .84f
+        scale.to = when (pose) {
             Pose.Climb -> .8f
-            // A shackle that waves stands straight up.
-            Pose.Wave -> if (look.bearing == Bearing.Arch) .86f else 1f
+            // Lying down it is wider than its stage.
+            Pose.Sleep, Pose.KeepWatch -> .84f
             else -> 1f
         }
         pin = if (pose == Pose.Climb) Pin(0f, -216f, hook = 13f, damp = .42f) else null
@@ -297,7 +232,7 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
     fun settle() {
         step()
         for (s in springs) s.set(s.to)
-        ringX.fill(0f); ringY.fill(0f); ringVX.fill(0f); ringVY.fill(0f)
+        motion.settle()
         known = false
         freshTail = true
         stepTail()
@@ -312,6 +247,7 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
             springs[i].v = other.springs[i].v
             springs[i].speed = other.springs[i].speed
         }
+        motion.adopt(other.motion)
         val k = scale.v / other.scale.v
         for (i in 0 until NODES) {
             nodeX[i] = x.v + (other.nodeX[i] - other.x.v) * k
@@ -333,55 +269,61 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         talk = seconds
     }
 
-    /** A finger at stage position ([px], [py]) presses the felt in. */
+    /** A finger at stage position ([px], [py]) presses it down. */
     fun poke(px: Float, py: Float, force: Float = 1f) {
         val k = force / look.stiff
-        val lx = (px - x.v) / scale.v
-        val ly = (py - y.v) / scale.v
-        for (i in 0 until RING) {
-            val dx = restX[i] - lx
-            val dy = restY[i] - ly
-            val q = exp(-(dx * dx + dy * dy) / 2600)
-            val cx = -restX[i]
-            val cy = -look.h / 2 - restY[i]
-            val l = hypot(cx, cy).coerceAtLeast(1f)
-            ringVX[i] += cx / l * 620 * q * k
-            ringVY[i] += cy / l * 620 * q * k
-        }
         squash.speed -= 3.2f * k
-        lean.speed += -lx / look.w * 7 * k
+        lean.speed += -(px - x.v) / scale.v / W * 7 * k
         poked = 1.1f
-        pokes++
-        pupil.speed += 6
+        pupil.speed += 2
     }
 
     fun hits(px: Float, py: Float): Boolean {
         val lx = (px - x.v) / scale.v
         val ly = (py - y.v) / scale.v + lift
-        return abs(lx) < look.w * .58f && ly < 16 && ly > -look.h * 1.1f
+        return abs(lx) < W * .72f && ly < 16 && ly > -H * 1.1f
     }
 
-    /** Rest position to bent position: squash, breath, lean and lift. */
+    /** Rest position to bent position: squash, breath and lift. */
     fun bend(px: Float, py: Float) {
-        val v = (-py / look.h).coerceIn(-.1f, 1.4f)
-        val sq = squash.v
-        val sx = 1 / sqrt(sq) * (1 + breath * .7f * sin(unit(v) * PI.toFloat()))
-        outX = px * sx + lean.v * look.h * .5f * max(0f, v).pow(1.6f)
-        outY = py * sq * (1 + breath) - lift
+        outX = px / sqrt(squash.v)
+        outY = py * squash.v * (1 + breath) - lift
     }
 
-    val pivot: Float get() = if (hanging) -look.h * .95f else 0f
+    val pivot: Float get() = if (hanging) -H * .95f else 0f
+
+    /** A picture cannot shear, so it leans by turning. */
+    val turn: Float get() = rot.v + lean.v * .22f
+
+    /** Arcs for eyes: somebody touched it. */
+    val glad: Boolean get() = poked > .25f
 
     fun world(px: Float, py: Float) {
-        val c = cos(rot.v)
-        val s = sin(rot.v)
+        val c = cos(turn)
+        val s = sin(turn)
         val qy = py - pivot
         outX = x.v + (px * c - qy * s) * scale.v
         outY = y.v + (px * s + qy * c + pivot) * scale.v
     }
 
-    /** Where the held thing sits, bent, without the pull on it. */
-    val itemRestY: Float get() = -look.h * .15f
+    private fun stand(): Stand {
+        val shackle = (tail as? TailMode.Lock)?.open == true
+        return when {
+            pin != null || tail is TailMode.Progress && !lying || tail == TailMode.Hang && !lying -> when (hands) {
+                Hands.Hug -> Stand.BareHug
+                Hands.Up, Hands.Wave -> Stand.BareOpen
+                else -> Stand.Bare
+            }
+            lying -> Stand.Sleep
+            hands == Hands.Hug -> if (shackle) Stand.HugOpen else if (mood == Mood.Listen) Stand.Listen else Stand.Hug
+            hands == Hands.Offer -> Stand.Offer
+            hands == Hands.Up -> Stand.Open
+            hands == Hands.Wave -> Stand.Wave
+            shackle -> Stand.Unlocked
+            mood == Mood.Listen -> Stand.Listen
+            else -> Stand.Idle
+        }
+    }
 
     fun step() {
         t += STEP
@@ -398,8 +340,9 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
             squash.v = lerp(squash.v, 1.4f, .35f); squash.speed *= .8f
         }
         lean.v = lean.v.coerceIn(-.55f, .55f)
-        jelly(calmness)
-        aimHands()
+        shake(calmness)
+        motion.go(stand())
+        motion.step(calm)
         stepTail()
     }
 
@@ -412,81 +355,66 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         var gx = 0f
         var gy = 0f
         var ld = look.lid
-        var sm = .25f
         var up = 0f
-        footTap = 0f
         if (!asleep && !humming && !busy) when (look.manner) {
             Manner.Gentle -> {
-                ln = .10f * sin(t * .9f); rt = .045f * sin(t * .9f); sm = .45f
+                ln = .10f * sin(t * .9f); rt = .045f * sin(t * .9f)
             }
             Manner.Blunt -> {
-                sm = -.35f
-                footTap = if (sin(t * .7f) > .1f) max(0f, sin(t * 5.2f)) else 0f
+                gx = .5f * sign(sin(t * .35f))
             }
             Manner.Playful -> {
                 if (every(2.1f)) squash.speed -= 5
                 if (every(2.1f, 1.94f)) jump(430f)
                 rt = .1f * sin(t * 5.5f) * if (t % 2.1f > .9f) 1f else .2f
-                sm = 1f; ln = .1f * sin(t * 3)
+                ln = .1f * sin(t * 3)
             }
             Manner.Witty -> {
-                ln = .2f + .07f * sin(t * .8f); gx = .75f * sign(sin(t * .55f)); sm = .6f; gy = -.1f
+                ln = .2f + .07f * sin(t * .8f); gx = .75f * sign(sin(t * .55f)); gy = -.1f
             }
             Manner.Encouraging -> {
-                sq = 1 + .075f * sin(t * 7); sm = 1f; rt = .05f * sin(t * 3.5f)
+                sq = 1 + .075f * sin(t * 7); rt = .05f * sin(t * 3.5f)
             }
             Manner.Reflective -> {
                 up = 14 + 7 * sin(t * 1.1f); gy = -.7f; gx = .35f * sin(t * .4f); rt = .06f * sin(t * .55f)
-                ld = .5f + .35f * smooth(.2f, .8f, sin(t * .5f)); sm = .2f
+                ld = .5f + .35f * smooth(.2f, .8f, sin(t * .5f))
             }
             Manner.Skeptical -> {
                 val m = smooth(-.3f, .6f, sin(t * .8f))
-                ln = .26f * m; gx = if (sin(t * 1.5f) > 0) .85f else -.85f; sm = -.5f; sq = 1 - .05f * m
+                ln = .26f * m; gx = if (sin(t * 1.5f) > 0) .85f else -.85f; sq = 1 - .05f * m
             }
             Manner.Concise -> {
                 gy = if (t % 3.4f < .22f) .9f else 0f
                 if (every(3.4f)) squash.speed -= 2.6f
-                sm = 0f
             }
         }
         when {
-            humming -> {
-                ln = .13f * sin(t * 2.4f); rt = .05f * sin(t * 2.4f); ld = 1f; sm = .8f; sq = .93f + .025f * sin(t * 4.8f)
-            }
-            asleep -> {
-                ld = 1f; sm = .2f; sq = .9f
-            }
+            asleep || humming -> ld = 1f
             mood == Mood.Strain -> {
-                ld = .42f; sm = -.7f; sq = 1.04f
+                ld = .42f; sq = 1.04f
             }
             mood == Mood.Joy -> {
-                ld = 0f; sm = 1.2f
+                ld = 0f
             }
             mood == Mood.Listen -> {
                 ln = ln * .4f + .08f; ld = look.lid * .6f; gy = .2f
             }
             mood == Mood.Wary -> {
-                ld = max(look.lid, .5f); sm = -.5f
+                ld = max(look.lid, .5f)
             }
         }
         val beat = floor(t / 1.7f).toInt()
         if (beat != glance) {
             glance = beat
-            val still = hash(beat * 3.1f + look.w) < .45f
-            glanceX = if (still) 0f else (hash(beat + 9.3f + look.h) - .5f) * 1.2f
-            glanceY = if (still) 0f else (hash(beat + 4.7f + look.w) - .5f) * .7f
+            val still = hash(beat * 3.1f + look.manner.ordinal) < .45f
+            glanceX = if (still) 0f else (hash(beat + 9.3f + look.manner.ordinal * 2f) - .5f) * 1.2f
+            glanceY = if (still) 0f else (hash(beat + 4.7f + look.manner.ordinal) - .5f) * .7f
         }
         lookX.to = if (gazeX.isNaN()) gx + glanceX * .6f * calmness else gazeX.coerceIn(-1.15f, 1.15f)
         lookY.to = if (gazeY.isNaN()) gy + glanceY * .6f * calmness else gazeY.coerceIn(-1.1f, 1.1f)
-        if (poked > 0) {
-            poked -= STEP
-            val cross = pokes % 4 == 3
-            ld = if (cross) .6f else if (poked > .7f) 0f else ld
-            sm = if (cross) -.6f else 1f
-        }
+        if (poked > 0) poked -= STEP
         lid.to = ld
-        smile.to = sm
-        pupil.to = if (poked > 0) 1.18f else 1f
+        pupil.to = if (poked > 0) 1.08f else 1f
         squash.to = if (squashTo.isNaN()) sq else squashTo
         lean.to = (if (leanTo.isNaN()) ln else leanTo) * calmness
         rot.to = (if (rotTo.isNaN()) rt else rotTo) * calmness
@@ -501,7 +429,6 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         }
         blink = max(0f, blink - STEP)
         talk = max(0f, talk - STEP)
-        mouth.to = if (talk > 0) .2f + .8f * abs(sin(t * 15) * sin(t * 6.1f + 1)) else if (poked > .6f) .7f else 0f
         if (talk > 0 && !calm) squash.speed += sin(t * 15) * 6 * STEP
     }
 
@@ -513,14 +440,13 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
                 hop = 0f
                 if (hopSpeed < -120) squash.speed += hopSpeed * .012f
                 hopSpeed = 0f
-                onLand?.invoke()
             }
         }
-        lift = hop + lifted.v + raised.v
+        lift = hop + lifted.v
     }
 
-    /** Acceleration of the root shakes the felt. */
-    private fun jelly(calmness: Float) {
+    /** Acceleration of the root shakes the body. */
+    private fun shake(calmness: Float) {
         val px = x.v
         val py = y.v - lift * scale.v
         if (!known) {
@@ -534,166 +460,26 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
         lastX = px; lastY = py; lastVX = vx; lastVY = vy
         lean.speed += -ax * .00045f * calmness
         squash.speed += ay.coerceIn(-2600f, 2600f) * -.00036f * calmness
-        val k = 330 * look.stiff
-        val c = 15 * sqrt(look.stiff)
-        for (i in 0 until RING) {
-            val a = (i + RING - 1) % RING
-            val b = (i + 1) % RING
-            val up = .5f - .5f * sin(-TAU / 4 + i / RING.toFloat() * TAU)
-            forceX[i] = -k * ringX[i] - c * ringVX[i] + 520 * (ringX[a] + ringX[b] - 2 * ringX[i]) - ax * .10f * up * calmness
-            forceY[i] = -k * ringY[i] - c * ringVY[i] + 520 * (ringY[a] + ringY[b] - 2 * ringY[i]) - ay * .07f * up * calmness
-        }
-        for (i in 0 until RING) {
-            ringVX[i] += forceX[i] * STEP
-            ringVY[i] += forceY[i] * STEP
-            ringX[i] = (ringX[i] + ringVX[i] * STEP).coerceIn(-40f, 40f)
-            ringY[i] = (ringY[i] + ringVY[i] * STEP).coerceIn(-40f, 40f)
-        }
-    }
-
-    private fun reach(lx: Float, ly: Float, rx: Float, ry: Float) {
-        handLX.to = lx; handLY.to = ly; handRX.to = rx; handRY.to = ry
-    }
-
-    private fun aimHands() {
-        val w = look.w
-        val h = look.h
-        val ix = itemX.v
-        val iy = itemRestY + itemY.v
-        val s = if (calm) 0f else sin(t * 7)
-        when (hands) {
-            Hands.Hold -> reach(-29 + ix, iy + 2, 29 + ix, iy + 2)
-            Hands.Hug -> reach(-22 + ix, iy + 4, 22 + ix, iy - 4)
-            Hands.Up -> reach(-w * .62f, -h * (1 + .09f * s), w * .62f, -h * (1 - .09f * s))
-            Hands.Pump -> {
-                val p = if (calm) 0f else sin(t * 3.5f)
-                reach(-w * .6f, -h * (.72f + .34f * p), w * .6f, -h * (.72f - .34f * p))
-            }
-            Hands.Wave -> reach(-w * .52f, -h * .2f, w * (.62f + if (calm) 0f else .08f * sin(t * 11)), -h * 1.02f)
-            Hands.Cover -> reach(-look.gap * .9f, -h * look.eyeAt, look.gap * .9f, -h * look.eyeAt)
-            Hands.Lap -> reach(-24f, -h * .13f, 24f, -h * .13f)
-            Hands.Cross -> reach(17f, -h * .27f, -17f, -h * .23f)
-            Hands.Hang -> reach(-w * .58f, -h * .12f + 4 * sin(t * 2), w * .58f, -h * .12f + 4 * sin(t * 2 + 1))
-            Hands.Sit -> reach(-w * .50f, -h * .10f, w * .50f, -h * .10f)
-            Hands.Grab -> reach(-16f, -h * .02f + 5 * sin(t * 9), 22f, -h * .02f - 5 * sin(t * 9))
-            Hands.Rest -> when (look.manner) {
-                Manner.Reflective -> reach(-20f, -h * .16f, 20f, -h * .16f)
-                Manner.Skeptical -> reach(14f, -h * .25f, -14f, -h * .20f)
-                Manner.Witty -> reach(-w * .5f, -h * .24f, w * .34f, -h * .40f)
-                Manner.Concise -> reach(-w * .5f, -h * .24f, w * .5f, -h * .24f)
-                else -> reach(-w * .53f, -h * .2f, w * .53f, -h * .2f)
-            }
-        }
     }
 
     // ----- the tail -----
 
-    private fun root() = if (fromRump) bend(look.w * .12f, -look.h * .16f) else bend(look.w * .27f, -look.h * .9f)
+    private fun root() = if (fromRump) bend(W * .12f, -H * .16f) else bend(W * .27f, -H * .9f)
 
     /** The shape the tail wants, [u] from root to tip, in local units. */
     private fun shape(u: Float) {
-        val w = look.w
-        val h = look.h
-        val r = w * .27f
-        val top = -h * .93f
-        when (val mode = tail) {
-            TailMode.Hang -> {
-                bend(w * .12f, -h * .16f)
-                outX += w * .34f * sin(u * 1.7f) + sin(t * 1.5f - u * 2.2f) * 12 * u * u
-                outY += u * h * 1.02f - max(0f, u - .8f) * h * .5f
-            }
-            is TailMode.Progress -> {
-                val a = if (calm) 0f else .42f * sin(t * PI.toFloat()) * u
-                val l = h * .80f * extend.v
-                bend(0f, top)
-                outX += sin(a * 1.2f) * l * u
-                outY -= cos(a * 1.2f) * l * u
-            }
-            is TailMode.Lock -> arch(u, r, top)
-            TailMode.Own -> own(u, r, top)
-        }
-    }
-
-    private fun arch(u: Float, r: Float, top: Float) {
-        val h = look.h
-        val boxy = look.manner == Manner.Blunt
-        val leg = h * if (boxy) .17f else .24f
-        val arc = PI.toFloat() * r
-        val d = u * (leg * 2.5f + arc)
-        var px: Float
-        var py: Float
-        if (d < leg) {
-            px = r; py = -d
-        } else if (d < leg + arc) {
-            if (boxy) {
-                val m = (d - leg) / arc
-                px = lerp(r, -r, smooth(.12f, .88f, m)); py = -leg - r * .62f * (1 - abs(2 * m - 1).pow(5))
-            } else {
-                val a = (d - leg) / r
-                px = cos(a) * r; py = -leg - sin(a) * r
-            }
+        if (tail is TailMode.Progress) {
+            val a = if (calm) 0f else .42f * sin(t * PI.toFloat()) * u
+            val l = H * .72f * extend.v
+            bend(0f, -H * .93f)
+            outX += sin(a * 1.2f) * l * u
+            outY -= cos(a * 1.2f) * l * u
         } else {
-            px = -r; py = -leg + (d - leg - arc)
-        }
-        val o = open.v
-        val c = cos(o * .62f)
-        val s = sin(o * .62f)
-        px -= r
-        val qx = px * c - py * s
-        val qy = px * s + py * c
-        bend(0f, top)
-        outX += qx + r - o * u * u * u * 16 + sin(t * 1.3f * look.tailSpeed - u * 3) * 6 * look.tailSpeed * u * (1 - u)
-        outY += qy - o * 30 * smooth(0f, .3f, u) - o * u * u * 10
-    }
-
-    private fun own(u: Float, r: Float, top: Float) {
-        val w = look.w
-        val h = look.h
-        val pi = PI.toFloat()
-        when (bearing) {
-            Bearing.Arch, null -> arch(u, r, top)
-            Bearing.Wag -> {
-                bend(r, top)
-                outX += sin(u * 2.2f + sin(t * 5 * look.tailSpeed) * .5f) * h * .95f * .42f * u
-                outY += -u * h * .95f + 8 * cos(t * 7) * u
-            }
-            Bearing.Hook -> {
-                val big = h * .2f
-                bend(0f, top)
-                if (u < .3f) outY -= u / .3f * h * .22f
-                else {
-                    val a = (u - .3f) / .7f * TAU * .78f
-                    outX += sin(a) * big
-                    outY += -h * .22f - big + cos(a) * big
-                }
-                outX += sin(t * 1.2f - u * 2) * 4 * u
-            }
-            Bearing.Flag -> {
-                bend(r, top)
-                outX += u * h * .30f + sin(t * 8 - u * 5) * 16 * u
-                outY -= u * h * .72f
-            }
-            Bearing.Halo -> {
-                val a = u * TAU * 1.02f + t * .7f
-                bend(0f, -h * 1.2f)
-                outX += cos(a) * w * .38f
-                outY += sin(a) * w * .38f * .32f
-            }
-            Bearing.Tap -> {
-                bend(r, top)
-                outX += sin(u * 3.4f) * h * .38f + u * 14
-                outY += -sin(u * pi * .8f) * h * .55f - max(0f, sin(t * 6)) * 9 * u
-            }
-            Bearing.Stub -> {
-                bend(0f, top)
-                outX += sin(t * 2) * 3 * u
-                outY -= u * h * .34f
-            }
+            bend(W * .12f, -H * .16f)
+            outX += W * .34f * sin(u * 1.7f) + sin(t * 1.5f - u * 2.2f) * 12 * u * u
+            outY += u * H * 1.02f - max(0f, u - .8f) * H * .5f
         }
     }
-
-    private val rootless: Boolean
-        get() = tail is TailMode.Progress || tail == TailMode.Own && (bearing == Bearing.Halo || bearing == Bearing.Stub || bearing == Bearing.Hook)
 
     private fun stepTail() {
         root()
@@ -736,7 +522,7 @@ internal class Rig(look: KeeperLook, var calm: Boolean = false, start: Float = 0
                 c = lerp(150f, 17f, f)
             }
             if (i == 0) {
-                val free = q == null && rootless
+                val free = q == null && tail is TailMode.Progress
                 nodeX[0] = if (free) tx else bx
                 nodeY[0] = if (free) ty else by
                 continue

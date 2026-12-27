@@ -59,6 +59,9 @@ private const val FREE_AT = 118f
 internal const val HAND_FLOOR = 246f
 private const val HAND_SLOT = 334f
 private const val HAND_HIGH = 388f
+
+/** The middle of the app while the Keeper holds it out, over its feet. */
+private const val OFFER_Y = -26f
 private val CaptionRoom = 36.dp
 
 /** The size of one unit in a room of [width] by [height], with the words below. */
@@ -82,7 +85,7 @@ fun HandOver(
 ) {
     val calm = reducedMotion()
     val field = LocalField.current
-    val body = rememberBody(look, field.dark)
+    val coat = rememberCoat(look, field.dark)
     val painter = remember { Painter() }
     val haptics = rememberHaptics()
     val taken by rememberUpdatedState(onTaken)
@@ -126,10 +129,10 @@ fun HandOver(
         val unit = handUnit(maxWidth, tall)
         val floor = HAND_FLOOR
         val slot = HAND_SLOT
-        val held = floor + rig.itemRestY * rig.scale.to
+        val held = floor + OFFER_Y * rig.scale.to
         Canvas(Modifier.fillMaxWidth().size(maxWidth, tall).graphicsLayer { }) {
             frame.longValue
-            val skin = body ?: return@Canvas
+            val worn = coat ?: return@Canvas
             val u = unit.toPx()
             val pull = hypot(rig.itemX.v, rig.itemY.v)
             val mid = size.width / 2
@@ -158,7 +161,7 @@ fun HandOver(
             native {
                 translate(size.width / 2, floor * u)
                 scale(u, u)
-                painter.draw(this, rig, skin, if (free) null else item.picture, itemSize = 66f)
+                painter.draw(this, rig, worn, if (free) null else item.picture)
                 if (free) {
                     val s = thingScale.v * 66f / 2 * KeeperItem.ROOM
                     ThingBox.set(thingX.v - s, thingY.v - s, thingX.v + s, thingY.v + s)
@@ -232,10 +235,9 @@ fun HandOver(
                         haptics.play(if (shut) Feel.Soft else Feel.Tick)
                     }
                     if (!shut) {
-                        rig.open.to = 1 + d / FREE_AT * .35f
                         if (d > FREE_AT) {
                             thingX.set(rig.itemX.v * s)
-                            thingY.set(rig.itemRestY * s + rig.itemY.v * s)
+                            thingY.set(OFFER_Y * s + rig.itemY.v * s)
                             thingX.to = 0f
                             thingY.to = slot - floor
                             thingScale.speed = 4f
@@ -257,7 +259,7 @@ fun HandOver(
         LaunchedEffect(free) {
             // Taken with a click instead of a pull: it starts from the paws.
             if (free && thingY.to == 0f) {
-                thingY.set(rig.itemRestY * rig.scale.v)
+                thingY.set(OFFER_Y * rig.scale.v)
                 thingY.to = slot - floor
                 thingScale.speed = 4f
                 rig.squash.speed -= 6
