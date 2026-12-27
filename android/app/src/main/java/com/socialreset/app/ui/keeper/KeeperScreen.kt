@@ -1,37 +1,28 @@
 package com.socialreset.app.ui.keeper
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -40,23 +31,28 @@ import com.socialreset.app.R
 import com.socialreset.app.keeper.KeeperPolicy
 import com.socialreset.app.keeper.KeeperProfile
 import com.socialreset.app.keeper.Personality
+import com.socialreset.app.ui.crew.Keeper
+import com.socialreset.app.ui.crew.KeeperPicker
+import com.socialreset.app.ui.crew.KeeperState
+import com.socialreset.app.ui.crew.TailSpinner
+import com.socialreset.app.ui.crew.rememberKeeperState
 import com.socialreset.app.ui.kit.Body
 import com.socialreset.app.ui.kit.Hairline
-import com.socialreset.app.ui.kit.KeeperLine
-import com.socialreset.app.ui.kit.KeeperPortrait
 import com.socialreset.app.ui.kit.ListRow
 import com.socialreset.app.ui.kit.PrimaryButton
 import com.socialreset.app.ui.kit.SectionTitle
-import com.socialreset.app.ui.kit.Skeleton
+import com.socialreset.app.ui.kit.SpeechBubble
 import com.socialreset.app.ui.kit.SrIconButton
 import com.socialreset.app.ui.kit.SrSheet
 import com.socialreset.app.ui.kit.SrTextField
 import com.socialreset.app.ui.kit.StrictnessPicker
+import com.socialreset.app.ui.kit.SwitchRow
 import com.socialreset.app.ui.kit.TabScreen
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.rememberDelayed
-import com.socialreset.app.ui.theme.Dye
-import com.socialreset.app.ui.theme.SrType
+import com.socialreset.app.ui.kit.travels
+import com.socialreset.app.ui.theme.Field
+import kotlinx.coroutines.delay
 
 @Composable
 fun KeeperRoute(onTalk: () -> Unit, onInstructions: () -> Unit, onMemory: () -> Unit) {
@@ -64,7 +60,7 @@ fun KeeperRoute(onTalk: () -> Unit, onInstructions: () -> Unit, onMemory: () -> 
     val state by viewModel.state.collectAsStateWithLifecycle()
     KeeperScreen(
         state, onTalk, onInstructions, onMemory,
-        viewModel::setPersonality, viewModel::setStrictness, viewModel::rename,
+        viewModel::setPersonality, viewModel::setStrictness, viewModel::rename, viewModel::setCloud,
     )
 }
 
@@ -99,32 +95,26 @@ fun KeeperScreen(
     onPersonality: (Personality) -> Unit,
     onStrictness: (Int) -> Unit,
     onRename: (String) -> Unit,
+    onCloud: (Boolean) -> Unit = {},
 ) {
     val profile = state.profile
     var renaming by rememberSaveable { mutableStateOf(false) }
+    val resources = LocalContext.current.resources
+    val keeper = rememberKeeperState()
     TabScreen(
         title = if (state.loading) stringResource(R.string.b_keeper) else profile.name,
+        field = if (state.loading) Field.Day else profile.personality.field(),
         actions = { SrIconButton(R.drawable.ic_edit, stringResource(R.string.b_keeper_rename), { renaming = true }, enabled = !state.loading) },
+        hero = if (state.loading) null else ({ KeeperStage(profile, keeper, onTalk) }),
     ) {
         if (state.loading) {
-            if (rememberDelayed(true)) Skeleton(Modifier.fillMaxWidth().height(56.dp))
+            if (rememberDelayed(true)) {
+                TailSpinner(Modifier.align(Alignment.CenterHorizontally).padding(top = 48.dp), description = stringResource(R.string.b_loading))
+            }
             return@TabScreen
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            KeeperPortrait(profile.personality)
-            Body(stringResource(R.string.b_quote, stringResource(profile.personality.sampleRes())), Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(16.dp))
-        PrimaryButton(stringResource(R.string.b_keeper_talk, profile.name), onTalk, Modifier.fillMaxWidth(), icon = R.drawable.ic_tab_keeper)
-
-        SectionTitle(stringResource(R.string.b_keeper_speaks))
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Personality.entries.chunked(2).forEach { pair ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { PersonalityCell(it, it == profile.personality, { onPersonality(it) }, Modifier.weight(1f).fillMaxHeight()) }
-                }
-            }
-        }
+        SectionTitle(stringResource(R.string.b_keeper_speaks), Modifier.padding(bottom = 4.dp))
+        KeeperPicker(profile.personality, onPersonality, { resources.getString(it.nameRes()) })
 
         val names = stringArrayResource(R.array.b_strictness_names).toList()
         SectionTitle(stringResource(R.string.b_keeper_strict, names[profile.strictness - 1].lowercase()))
@@ -139,6 +129,13 @@ fun KeeperScreen(
             )
         )
         Spacer(Modifier.height(24.dp))
+        Hairline()
+        val cloud = profile.cloud == true
+        SwitchRow(
+            stringResource(R.string.b_cloud_switch), stringResource(if (cloud) R.string.b_cloud_on else R.string.b_cloud_off), cloud, onCloud,
+        )
+        CloudFacts(profile.name)
+        Spacer(Modifier.height(16.dp))
         Hairline()
         ListRow(
             stringResource(R.string.b_instructions),
@@ -169,22 +166,38 @@ fun KeeperScreen(
 /** Rows show the start of a long text; the whole text is one tap away. */
 private fun String.oneLine(): String = replace('\n', ' ').let { if (it.length > 70) it.take(68).trimEnd() + "…" else it }
 
+/** Each personality lives in its own light. */
+private fun Personality.field(): Field = when (this) {
+    Personality.GENTLE, Personality.ENCOURAGING -> Field.Day
+    Personality.BLUNT -> Field.Turmeric
+    Personality.PLAYFUL, Personality.SKEPTICAL, Personality.CONCISE -> Field.People
+    Personality.WITTY -> Field.Limits
+    Personality.REFLECTIVE -> Field.Night
+}
+
+/** The chosen one at full size. It jumps in when it is picked, and says how it speaks; poke it to hear it again. */
 @Composable
-private fun PersonalityCell(personality: Personality, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        modifier
-            .clip(shape)
-            .background(if (selected) Dye.turmericTint else Color.Transparent)
-            .then(if (selected) Modifier.border(2.dp, Dye.turmericDeep, shape) else Modifier)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        KeeperLine(personality, Modifier.width(60.dp))
-        Text(stringResource(personality.nameRes()), style = SrType.title)
+private fun ColumnScope.KeeperStage(profile: KeeperProfile, keeper: KeeperState, onTalk: () -> Unit) {
+    val line = stringResource(profile.personality.sampleRes())
+    var said by remember { mutableIntStateOf(0) }
+    var first by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(profile.personality) {
+        if (!first) keeper.hop()
+        first = false
+        delay(260)
+        keeper.say(line.length * 45)
     }
+    key(line, said) { SpeechBubble(line, Modifier.align(Alignment.CenterHorizontally)) }
+    Keeper(
+        profile.personality, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).size(184.dp, 230.dp).travels("keeper"),
+        state = keeper,
+        onPoke = {
+            said++
+            keeper.say(line.length * 45)
+        },
+        description = stringResource(profile.personality.nameRes()),
+    )
+    PrimaryButton(stringResource(R.string.b_keeper_talk, profile.name), onTalk, Modifier.padding(top = 16.dp))
 }
 
 @Composable

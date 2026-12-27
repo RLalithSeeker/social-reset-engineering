@@ -27,7 +27,7 @@ data class KeeperPrompt(
 ) {
     fun toBody(): Map<String, Any?> = mapOf(
         "mode" to if (talk) "talk" else "check_in",
-        "messages" to messages.takeLast(MAX_MESSAGES).map {
+        "messages" to messages.filter { it.shareable }.takeLast(MAX_MESSAGES).map {
             mapOf("role" to if (it.fromUser) "user" else "keeper", "text" to it.text.take(ChatMessage.MAX_TEXT))
         },
         "app" to appLabel?.take(100),
@@ -48,12 +48,12 @@ data class KeeperPrompt(
     }
 }
 
-/** The AI behind the relay. Any trouble at all is a null, and the caller carries on with [LocalKeeper]. */
+/** The AI behind the relay. Silent until the user agreed to it. Any trouble at all is a null, and the caller carries on with [LocalKeeper]. */
 class RemoteKeeper(
     private val api: KeeperApi,
     private val auth: RelayAuth,
 ) {
-    suspend fun reply(prompt: KeeperPrompt): KeeperReply? = try {
+    suspend fun reply(prompt: KeeperPrompt): KeeperReply? = if (prompt.profile.cloud != true) null else try {
         auth.call { token -> api.keeperReply(token, prompt.toBody()) }.takeIf { it.reply.isNotBlank() }
     } catch (e: CancellationException) {
         throw e

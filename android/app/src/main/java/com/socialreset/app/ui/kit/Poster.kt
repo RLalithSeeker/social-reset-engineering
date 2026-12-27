@@ -8,12 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -27,7 +28,7 @@ import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.LocalField
 
 /**
- * One dye, one drawing, one decision: the drawing takes the room above, words and buttons sit in reach
+ * One field, one drawing, one decision: the drawing takes the room above, words and buttons sit in reach
  * of the thumb. In landscape they stand side by side. [art] fills the width; [header] goes above it.
  */
 @Composable
@@ -38,7 +39,8 @@ fun PosterScreen(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = CompositionLocalProvider(LocalField provides field) {
-    BoxWithConstraints(modifier.fillMaxSize().background(field.color).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    BarIcons(field.dark)
+    BoxWithConstraints(modifier.fillMaxSize().background(field.brush).imePadding().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val height = maxHeight
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {

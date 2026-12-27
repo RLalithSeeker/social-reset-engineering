@@ -1,16 +1,24 @@
 package com.socialreset.app.ui.shell
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOut
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -21,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
@@ -51,9 +61,10 @@ import com.socialreset.app.ui.keeper.KeeperInstructionsRoute
 import com.socialreset.app.ui.keeper.KeeperMemoryRoute
 import com.socialreset.app.ui.keeper.KeeperRoute
 import com.socialreset.app.ui.keeper.TalkRoute
-import com.socialreset.app.ui.kit.BarItem
-import com.socialreset.app.ui.kit.BottomBar
 import com.socialreset.app.ui.kit.CardShape
+import com.socialreset.app.ui.kit.LocalBarRoom
+import com.socialreset.app.ui.kit.LocalJourney
+import com.socialreset.app.ui.kit.LocalPage
 import com.socialreset.app.ui.kit.LocalSnack
 import com.socialreset.app.ui.limits.AppPickerRoute
 import com.socialreset.app.ui.limits.LimitEditorRoute
@@ -67,8 +78,8 @@ import com.socialreset.app.ui.people.RequestRoute
 import com.socialreset.app.ui.permissions.PermissionsRoute
 import com.socialreset.app.ui.theme.Dye
 import com.socialreset.app.ui.today.TodayRoute
-import kotlinx.coroutines.flow.first
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 
 /** Something outside the app asked for a place in it. */
 sealed interface Arrival {
@@ -122,6 +133,7 @@ private fun NavHostController.openTab(route: String) = navigate(route) {
     restoreState = true
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppShell(
     container: AppContainer,
@@ -138,7 +150,8 @@ fun AppShell(
     val density = LocalDensity.current
     val ime = WindowInsets.ime
     val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
-    val barVisible = route in Routes.TABS && !(route == Routes.FOCUS && immersive) && !typing
+    fun barFits(route: String?) = route in Routes.TABS && !(route == Routes.FOCUS && immersive) && !typing
+    val barVisible = barFits(route)
     val snack = remember { SnackbarHostState() }
     val onboarded by prefs.onboarded.collectAsState()
 
@@ -163,22 +176,30 @@ fun AppShell(
     }
 
     CompositionLocalProvider(LocalSnack provides snack) {
-        Column(Modifier.fillMaxSize().background(Dye.ground)) {
-            Box(Modifier.weight(1f)) {
+        Box(Modifier.fillMaxSize().background(Dye.ground)) {
+            SharedTransitionLayout(Modifier.fillMaxSize()) {
                 NavHost(
                     nav, start,
-                    Modifier.fillMaxSize().then(if (barVisible) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
-                    enterTransition = { fadeIn(tween(210)) },
-                    exitTransition = { fadeOut(tween(90)) },
+                    Modifier.fillMaxSize(),
+                    enterTransition = { fadeIn(tween(220)) + slideIn(spring(.84f, 340f)) { IntOffset(it.width / 7 * way(), 0) } },
+                    exitTransition = { fadeOut(tween(110)) },
+                    popEnterTransition = { fadeIn(tween(220)) + slideIn(spring(.84f, 340f)) { IntOffset(-it.width / 9, 0) } },
+                    popExitTransition = { fadeOut(tween(140)) + slideOut(spring(.9f, 380f)) { IntOffset(it.width / 6, 0) } },
                 ) {
                     /** A screen whose navigation works only while it is on top. */
                     fun screen(route: String, content: @Composable (NavBackStackEntry, go: (String) -> Unit, back: () -> Unit) -> Unit) =
                         composable(route) { entry ->
-                            content(
-                                entry,
-                                { target -> if (entry.isOnTop()) if (target in Routes.TABS) nav.openTab(target) else nav.navigate(target) },
-                                { if (entry.isOnTop()) nav.popBackStack() },
-                            )
+                            CompositionLocalProvider(
+                                LocalJourney provides this@SharedTransitionLayout,
+                                LocalPage provides this,
+                                LocalBarRoom provides if (barFits(route)) BarRoom else 0.dp,
+                            ) {
+                                content(
+                                    entry,
+                                    { target -> if (entry.isOnTop()) if (target in Routes.TABS) nav.openTab(target) else nav.navigate(target) },
+                                    { if (entry.isOnTop()) nav.popBackStack() },
+                                )
+                            }
                         }
 
                     fun pickApps(entry: NavBackStackEntry, go: (String) -> Unit): (List<AppRef>) -> Unit = { current ->
@@ -281,12 +302,19 @@ fun AppShell(
                         )
                     }
                 }
-                SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(8.dp)) {
-                    Snackbar(it, shape = CardShape, containerColor = Dye.ink, contentColor = Dye.onStrong, actionColor = Dye.turmeric)
-                }
             }
-            if (barVisible) {
-                BottomBar(
+            SnackbarHost(
+                snack,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, bottom = if (barVisible) BarRoom + 4.dp else 12.dp),
+            ) { Snackbar(it, shape = CardShape, containerColor = Dye.ink, contentColor = Dye.onStrong, actionColor = Dye.turmeric) }
+            AnimatedVisibility(
+                barVisible, Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(spring(.7f, 260f)) { it }, exit = slideOutVertically(tween(180)) { it },
+            ) {
+                // While it slides away the last tab stays selected.
+                val shown = remember { mutableIntStateOf(0) }
+                if (route in Routes.TABS) shown.intValue = Routes.TABS.indexOf(route)
+                TabBar(
                     listOf(
                         BarItem(stringResource(R.string.a_today), R.drawable.ic_tab_today),
                         BarItem(stringResource(R.string.a_limits), R.drawable.ic_tab_limits),
@@ -294,11 +322,18 @@ fun AppShell(
                         BarItem(stringResource(R.string.a_people), R.drawable.ic_tab_people),
                         BarItem(stringResource(R.string.a_keeper), R.drawable.ic_tab_keeper),
                     ),
-                    Routes.TABS.indexOf(route), { nav.openTab(Routes.TABS[it]) },
+                    shown.intValue, { nav.openTab(Routes.TABS[it]) },
                 )
             }
         }
     }
+}
+
+/** Tabs come from the side they lie on, pages from the right. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.way(): Int {
+    val from = Routes.TABS.indexOf(initialState.destination.route)
+    val to = Routes.TABS.indexOf(targetState.destination.route)
+    return if (from >= 0 && to in 0 until from) -1 else 1
 }
 
 private fun NavBackStackEntry.date(): LocalDate =

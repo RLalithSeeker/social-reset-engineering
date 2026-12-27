@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +35,7 @@ class CheckInControllerTest {
     private val time = FakeTimeSource(wallSeconds = epoch("2026-09-07T14:00:00"))
     private val db = testDatabase()
     private val passes = PassManager(db.passDao(), time)
-    private val keeper = KeeperRepositoryImpl(db.keeperDao(), time)
+    private val keeper = KeeperRepositoryImpl(db.keeperDao(), time).also { runBlocking { it.save(KeeperProfile(cloud = true)) } }
     private val cause = BlockCause.LimitReached(DailyLimit("Chat", listOf(CHAT), 30), 1800)
 
     private val requests = mutableListOf<Map<String, Any?>>()
@@ -206,6 +207,35 @@ class CheckInControllerTest {
         door.send("I want to kill myself")
         assertEquals(LocalKeeper().crisisLine(), lastLine)
         assertNull(state.holdUntil)
+    }
+
+    @Test
+    fun `nothing is sent before the user agreed, and the phone still answers`() = runTest {
+        for (choice in listOf(null, false)) {
+            keeper.save(KeeperProfile(cloud = choice))
+            door.open(CHAT, cause)
+            door.send("I need this for work")
+            assertEquals(10, state.offer)
+            assertFalse(state.offline)
+        }
+        assertEquals(0, requests.size)
+    }
+
+    @Test
+    fun `what was typed before the user agreed stays on the phone`() = runTest {
+        keeper.save(KeeperProfile(cloud = false))
+        door.open(CHAT, cause)
+        door.send("something private")
+        keeper.save(KeeperProfile(cloud = true))
+        door.send("work")
+        assertFalse("something private" in requests.single().toString())
+    }
+
+    @Test
+    fun `the greeting, which can name a schedule, is not sent`() = runTest {
+        door.open(CHAT, cause)
+        door.send("work")
+        assertEquals(listOf(mapOf("role" to "user", "text" to "work")), requests.single()["messages"])
     }
 
     @Test

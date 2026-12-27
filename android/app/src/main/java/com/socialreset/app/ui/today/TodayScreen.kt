@@ -1,13 +1,10 @@
 package com.socialreset.app.ui.today
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,21 +12,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.socialreset.app.R
@@ -37,10 +32,19 @@ import com.socialreset.app.passes.PassSource
 import com.socialreset.app.ui.block.minuteOfDay
 import com.socialreset.app.ui.block.usedOf
 import com.socialreset.app.ui.checkin.RememberQuestion
-import com.socialreset.app.ui.kit.AppIconStack
+import com.socialreset.app.ui.crew.Keeper
+import com.socialreset.app.ui.crew.KeeperItem
+import com.socialreset.app.ui.crew.KeeperLook
+import com.socialreset.app.ui.crew.Mood
+import com.socialreset.app.ui.crew.PerchedNumber
+import com.socialreset.app.ui.crew.Pose
+import com.socialreset.app.ui.crew.TailBar
+import com.socialreset.app.ui.crew.TailCoil
+import com.socialreset.app.ui.crew.TailDays
+import com.socialreset.app.ui.crew.TailMode
+import com.socialreset.app.ui.crew.TailWindow
+import com.socialreset.app.ui.insights.LimitedShare
 import com.socialreset.app.ui.kit.Body
-import com.socialreset.app.ui.kit.Hairline
-import com.socialreset.app.ui.kit.ListRow
 import com.socialreset.app.ui.kit.OnResume
 import com.socialreset.app.ui.kit.PlainCard
 import com.socialreset.app.ui.kit.PrimaryButton
@@ -52,6 +56,7 @@ import com.socialreset.app.ui.kit.SrIconButton
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
 import com.socialreset.app.ui.kit.TabScreen
+import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.clockTime
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.countdownText
@@ -59,17 +64,16 @@ import com.socialreset.app.ui.kit.durationText
 import com.socialreset.app.ui.kit.minuteOfDayText
 import com.socialreset.app.ui.kit.rememberDelayed
 import com.socialreset.app.ui.kit.totalText
+import com.socialreset.app.ui.limits.RuleIcons
 import com.socialreset.app.ui.shell.UiPrefs
 import com.socialreset.app.ui.theme.Dye
+import com.socialreset.app.ui.theme.Field
+import com.socialreset.app.ui.theme.LocalField
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.capScale
-import com.socialreset.app.ui.thread.BandDay
-import com.socialreset.app.ui.thread.HourRows
-import com.socialreset.app.ui.thread.KeptBand
-import com.socialreset.app.ui.thread.UsageStrand
-import com.socialreset.app.ui.thread.WindowStrand
-import com.socialreset.app.ui.thread.thread
+import com.socialreset.app.ui.theme.tnum
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -103,6 +107,7 @@ fun TodayRoute(
     OnResume(viewModel::refresh)
     TodayScreen(
         state,
+        rememberOwnLook(),
         TodayActions(
             onInsights, onFixPermissions, onNewLimit, onEditLimit, onEditSchedule,
             onEndPass = viewModel::endPass, onRetry = viewModel::refresh, onAnswerNote = viewModel::answerNote,
@@ -110,16 +115,58 @@ fun TodayRoute(
     )
 }
 
+/** The Keeper sleeps on the number, and the sky is dark. */
+private fun isNight(minute: Int) = minute >= 22 * 60 || minute < 6 * 60
+
 @Composable
-fun TodayScreen(ui: TodayUi?, actions: TodayActions) = TabScreen(
-    stringResource(R.string.a_today),
-    actions = { SrIconButton(R.drawable.ic_insights, stringResource(R.string.a_insights), actions.onInsights) },
-) {
-    val skeleton = rememberDelayed(ui == null || ui.loading)
-    if (ui == null || ui.loading) {
-        if (skeleton) TodaySkeleton()
-        return@TabScreen
+fun TodayScreen(ui: TodayUi?, look: KeeperLook, actions: TodayActions) {
+    val night = isNight(ui?.let { minuteOfDay(it.now) } ?: LocalTime.now().let { it.hour * 60 + it.minute })
+    val waiting = ui == null || ui.loading
+    val skeleton = rememberDelayed(waiting)
+    TabScreen(
+        stringResource(R.string.a_today),
+        actions = { SrIconButton(R.drawable.ic_insights, stringResource(R.string.a_insights), actions.onInsights) },
+        field = if (night) Field.Night else Field.Day,
+        hero = {
+            when {
+                waiting || ui == null -> KeeperMoment(look, mood = Mood.Listen)
+                ui.totalSeconds != null -> Total(ui, ui.totalSeconds, look, night)
+                // The strip below says what went wrong; "no reading" would be a second, different claim.
+                ui.failed -> KeeperMoment(look, mood = Mood.Wary, tail = TailMode.Lock(open = true))
+                else -> KeeperMoment(
+                    look, title = stringResource(R.string.a_no_reading), text = stringResource(R.string.a_no_reading_text),
+                    mood = Mood.Wary, tail = TailMode.Lock(open = true),
+                )
+            }
+        },
+    ) {
+        if (ui == null || ui.loading) {
+            if (skeleton) TodaySkeleton()
+        } else {
+            Loaded(ui, look, actions)
+        }
     }
+}
+
+@Composable
+private fun Total(ui: TodayUi, total: Long, look: KeeperLook, night: Boolean) {
+    val weekday = weekday(ui.date, TextStyle.FULL)
+    val difference = ui.usualSeconds?.let { total - it }
+    Small(stringResource(R.string.a_screen_time_today))
+    Text(
+        when {
+            difference == null -> stringResource(R.string.a_so_far)
+            difference <= -60 -> stringResource(R.string.a_less_than_usual, durationText(-difference), weekday)
+            difference >= 60 -> stringResource(R.string.a_more_than_usual, durationText(difference), weekday)
+            else -> stringResource(R.string.a_same_as_usual, weekday)
+        },
+        Modifier.padding(top = 2.dp), color = LocalField.current.ink, style = SrType.title,
+    )
+    PerchedNumber(totalText(total), look, Modifier.fillMaxWidth(), description = durationText(total), asleep = night)
+}
+
+@Composable
+private fun Loaded(ui: TodayUi, look: KeeperLook, actions: TodayActions) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ProtectionLine(ui, actions)
         ui.passes.forEach { pass ->
@@ -142,21 +189,15 @@ fun TodayScreen(ui: TodayUi?, actions: TodayActions) = TabScreen(
         }
         ui.note?.let { PlainCard { RememberQuestion(it, false, actions.onAnswerNote) } }
     }
-    if (!ui.failed || ui.totalSeconds != null) Usage(ui)
-    if (!ui.hasRules) {
-        SectionTitle(stringResource(R.string.a_first_limit))
-        Body(stringResource(R.string.a_first_limit_text))
-        PrimaryButton(stringResource(R.string.a_set_limit), actions.onNewLimit, Modifier.padding(top = 16.dp))
-    }
+    if (!ui.hasRules) FirstLimit(look, actions.onNewLimit)
     if (ui.limits.isNotEmpty()) {
         SectionTitle(stringResource(if (ui.limits.any { it.fraction >= .75f }) R.string.a_close_to_limit else R.string.a_your_limits))
-        ui.limits.forEachIndexed { i, line ->
-            if (i > 0) Hairline()
-            ListRow(
-                line.name, detail = limitText(line), onClick = { actions.onEditLimit(line.id) },
-                leading = { AppIconStack(line.apps) }, below = { UsageStrand(line.fraction) },
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ui.limits.forEachIndexed { i, line -> LimitCard(line, look, Modifier.arrive(i)) { actions.onEditLimit(line.id) } }
         }
+    }
+    if (ui.hasRules && ui.totalSeconds != null && ui.totalSeconds > 0) {
+        LimitedShare(ui.totalSeconds, ui.limitedSeconds, Modifier.padding(top = 28.dp))
     }
     ui.schedule?.let { ScheduleSection(ui, it, actions) }
     ui.band?.takeIf { ui.hasRules || it.streak > 0 }?.let { Band(ui, it) }
@@ -164,6 +205,16 @@ fun TodayScreen(ui: TodayUi?, actions: TodayActions) = TabScreen(
         stringResource(R.string.a_read_week), actions.onInsights, Modifier.padding(top = 16.dp).offset(x = (-16).dp),
         trailingIcon = R.drawable.ic_chevron_right,
     )
+}
+
+/** The Keeper holds an empty block: there is room for one app. */
+@Composable
+private fun FirstLimit(look: KeeperLook, onNewLimit: () -> Unit) = PlainCard(Modifier.padding(top = 20.dp).arrive()) {
+    val blank = remember { KeeperItem(null, "?") }
+    Keeper(look, Modifier.size(112.dp, 140.dp), Pose.Hold, item = blank)
+    Text(stringResource(R.string.a_first_limit), Modifier.padding(top = 16.dp).semantics { heading() }, style = SrType.headlineSmall)
+    Body(stringResource(R.string.a_first_limit_text), Modifier.padding(top = 8.dp))
+    PrimaryButton(stringResource(R.string.a_set_limit), onNewLimit, Modifier.padding(top = 16.dp).fillMaxWidth())
 }
 
 @Composable
@@ -191,50 +242,33 @@ private fun ProtectionLine(ui: TodayUi, actions: TodayActions) {
 }
 
 @Composable
-private fun Usage(ui: TodayUi) {
-    val total = ui.totalSeconds
-    if (total == null) {
-        Text(stringResource(R.string.a_no_reading), Modifier.padding(top = 24.dp), style = SrType.display.capScale(1.2f))
-        Small(stringResource(R.string.a_no_reading_text), Modifier.padding(top = 4.dp))
-        return
-    }
-    val weekday = ui.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-    val difference = ui.usualSeconds?.let { total - it }
-    Text(totalText(total), Modifier.padding(top = 16.dp), style = SrType.display.capScale(1.2f))
-    Small(
+private fun LimitCard(line: LimitLine, look: KeeperLook, modifier: Modifier, onClick: () -> Unit) = PlainCard(modifier, onClick = onClick) {
+    val used = line.usedSeconds
+    val closed = used != null && used >= line.limitSeconds && line.openUntil == null
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        RuleIcons(line.id, line.apps)
+        Column(Modifier.weight(1f)) {
+            Text(line.name, style = SrType.title)
+            Small(limitText(line))
+        }
         when {
-            difference == null -> stringResource(R.string.a_so_far)
-            difference <= -60 -> stringResource(R.string.a_less_than_usual, durationText(-difference), weekday)
-            difference >= 60 -> stringResource(R.string.a_more_than_usual, durationText(difference), weekday)
-            else -> stringResource(R.string.a_same_as_usual, weekday)
-        },
-        Modifier.padding(top = 4.dp),
-    )
-    HourRows(total, ui.limitedSeconds, Modifier.padding(top = 16.dp))
-    Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(4.dp)) {
-        Legend(true, durationText(ui.limitedSeconds), stringResource(R.string.a_in_limited))
-        Legend(false, durationText(total - ui.limitedSeconds.coerceAtMost(total)), stringResource(R.string.a_everything_else))
+            closed || line.openUntil != null -> Keeper(
+                look, Modifier.size(48.dp, 60.dp), tail = TailMode.Lock(open = !closed), alive = false, onPoke = null,
+            )
+            used != null -> {
+                // Rounded up: with seconds to go it is not "0 left" yet.
+                val left = line.limitSeconds - used + 59
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        if (left < 3600) "${left / 60}" else totalText(left),
+                        style = (if (left < 3600) SrType.headline else SrType.headlineSmall).tnum().capScale(1.2f), maxLines = 1,
+                    )
+                    Small(stringResource(if (left < 3600) R.string.a_min_left_label else R.string.a_left))
+                }
+            }
+        }
     }
-}
-
-@Composable
-private fun Legend(limited: Boolean, time: String, what: String) = Row(
-    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    Canvas(Modifier.size(28.dp, 14.dp)) {
-        val inset = (if (limited) 7 else 4).dp.toPx()
-        thread(
-            Offset(inset, center.y), Offset(size.width - inset, center.y), if (limited) Dye.madder else Dye.outline,
-            (if (limited) 12 else 5).dp.toPx(),
-        )
-    }
-    Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(Dye.ink, fontWeight = FontWeight.Bold)) { append(time) }
-            append(" $what")
-        },
-        style = SrType.small, color = Dye.inkSoft,
-    )
+    TailBar(line.fraction.coerceIn(0f, 1f), Modifier.padding(top = 12.dp), knotted = closed)
 }
 
 @Composable
@@ -261,12 +295,15 @@ private fun ScheduleSection(ui: TodayUi, line: ScheduleLine, actions: TodayActio
     )
     val state = if (line.activeUntil != null) stringResource(R.string.a_ends_at, clockTime(line.activeUntil))
     else stringResource(R.string.a_starts_in, durationText((line.startsAt ?: ui.now) - ui.now + 59))
-    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { actions.onEditSchedule(rule.id) }.heightIn(min = 64.dp).padding(vertical = 8.dp)) {
+    PlainCard(onClick = { actions.onEditSchedule(rule.id) }) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Text(rule.name, Modifier.weight(1f), style = SrType.title)
-            Small(state)
+            RuleIcons(rule.id, rule.apps)
+            Column(Modifier.weight(1f)) {
+                Text(rule.name, style = SrType.title)
+                Small(state)
+            }
         }
-        WindowStrand(rule.startMinuteOfDay, rule.endMinuteOfDay, nowMinute = minuteOfDay(ui.now))
+        TailWindow(rule.startMinuteOfDay, rule.endMinuteOfDay, Modifier.padding(vertical = 12.dp), nowMinute = minuteOfDay(ui.now))
         Small(
             pluralStringResource(
                 R.plurals.a_window_apps, rule.apps.size, minuteOfDayText(rule.startMinuteOfDay), minuteOfDayText(rule.endMinuteOfDay), rule.apps.size,
@@ -277,12 +314,26 @@ private fun ScheduleSection(ui: TodayUi, line: ScheduleLine, actions: TodayActio
 
 @Composable
 private fun Band(ui: TodayUi, band: BandUi) {
-    SectionTitle(
-        if (band.streak > 0) pluralStringResource(R.plurals.a_kept_in_a_row, band.streak, band.streak) else stringResource(R.string.a_kept_days)
-    )
-    KeptBand(
+    CompositionLocalProvider(LocalField provides Field.Turmeric) {
+        PlainCard(Modifier.padding(top = 32.dp), color = Field.Turmeric.color) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The tail rolls up one band a day, first to a week, then to two, then to four.
+                val roll = if (band.streak < 7) 7 else if (band.streak < 14) 14 else 28
+                TailCoil(band.streak.coerceAtMost(roll), roll, Modifier.size(104.dp).clearAndSetSemantics { }) {
+                    Text("${band.streak}", color = LocalField.current.ink, style = SrType.headlineSmall.tnum().capScale(1f))
+                }
+                Text(
+                    if (band.streak > 0) pluralStringResource(R.plurals.a_kept_in_a_row, band.streak, band.streak)
+                    else stringResource(R.string.a_kept_days),
+                    Modifier.weight(1f).semantics { heading() }, color = LocalField.current.ink, style = SrType.headlineSmall.capScale(1.2f),
+                )
+            }
+        }
+    }
+    TailDays(
         band.days,
         band.dates.map { if (it == ui.date) stringResource(R.string.a_today) else weekday(it, TextStyle.SHORT) },
+        Modifier.padding(top = 16.dp),
     )
     val cut = band.days.zip(band.dates).lastOrNull { it.first == BandDay.Cut }?.second
     if (cut != null) {
@@ -296,20 +347,8 @@ private fun weekday(date: LocalDate, style: TextStyle) = date.dayOfWeek.getDispl
 @Composable
 private fun TodaySkeleton() {
     val words = stringResource(R.string.a_loading_today)
-    Column(Modifier.semantics { contentDescription = words }) {
+    Column(Modifier.semantics { contentDescription = words }, Arrangement.spacedBy(12.dp)) {
         Skeleton(Modifier.width(150.dp).height(16.dp))
-        Skeleton(Modifier.padding(top = 16.dp).width(220.dp).height(46.dp))
-        Skeleton(Modifier.padding(top = 12.dp).width(270.dp).height(16.dp))
-        repeat(4) { Skeleton(Modifier.padding(top = 16.dp).fillMaxWidth(if (it == 3) .6f else 1f).height(18.dp)) }
-        Skeleton(Modifier.padding(top = 32.dp).width(180.dp).height(22.dp))
-        repeat(2) {
-            Row(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
-                Skeleton(Modifier.size(40.dp))
-                Column(Modifier.weight(1f)) {
-                    Skeleton(Modifier.width(130.dp).height(16.dp))
-                    Skeleton(Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp))
-                }
-            }
-        }
+        repeat(3) { Skeleton(Modifier.fillMaxWidth().height(104.dp)) }
     }
 }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -25,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,12 +34,18 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.socialreset.app.R
 import com.socialreset.app.rules.AppRef
+import com.socialreset.app.ui.crew.KeeperLook
+import com.socialreset.app.ui.crew.PerchedNumber
+import com.socialreset.app.ui.crew.TailDial
+import com.socialreset.app.ui.crew.TailWindow
 import com.socialreset.app.ui.kit.AppIcon
 import com.socialreset.app.ui.kit.Body
+import com.socialreset.app.ui.kit.CardShape
 import com.socialreset.app.ui.kit.Chip
 import com.socialreset.app.ui.kit.ChipRow
 import com.socialreset.app.ui.kit.DayToggles
@@ -52,19 +57,26 @@ import com.socialreset.app.ui.kit.PrimaryButton
 import com.socialreset.app.ui.kit.QuietButton
 import com.socialreset.app.ui.kit.SectionTitle
 import com.socialreset.app.ui.kit.Small
+import com.socialreset.app.ui.kit.SoftButton
 import com.socialreset.app.ui.kit.SrIconButton
 import com.socialreset.app.ui.kit.SrTextField
-import com.socialreset.app.ui.kit.Stepper
+import com.socialreset.app.ui.kit.StepperRow
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
 import com.socialreset.app.ui.kit.SwitchRow
 import com.socialreset.app.ui.kit.containerViewModel
+import com.socialreset.app.ui.kit.durationText
 import com.socialreset.app.ui.kit.minuteOfDayText
+import com.socialreset.app.ui.kit.totalText
+import com.socialreset.app.ui.kit.travels
 import com.socialreset.app.ui.theme.Dye
+import com.socialreset.app.ui.theme.Field
+import com.socialreset.app.ui.theme.LocalField
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.capScale
 import com.socialreset.app.ui.theme.tnum
-import com.socialreset.app.ui.thread.WindowStrand
+import com.socialreset.app.ui.today.rememberContainer
+import com.socialreset.app.ui.today.rememberOwnLook
 
 @Composable
 fun LimitEditorRoute(ruleId: String?, picked: List<AppRef>?, onPickApps: (current: List<AppRef>) -> Unit, onClose: () -> Unit) =
@@ -87,9 +99,13 @@ private fun RuleEditorRoute(
     val resources = LocalContext.current.resources
     LaunchedEffect(picked) { picked?.let(viewModel::applyPicked) }
     LaunchedEffect(state.finished) { if (state.finished) onClose() }
+    val container = rememberContainer()
+    val averages by produceState(emptyMap<String, Long>(), container) { container?.let { value = it.lastWeekAverages() } }
     RuleEditorScreen(
         kind = kind,
         state = state,
+        look = rememberOwnLook(),
+        usualMinutes = usualMinutes(state.draft, averages),
         onEdit = viewModel::edit,
         onPickApps = {
             viewModel.expectApps()
@@ -101,11 +117,19 @@ private fun RuleEditorRoute(
     )
 }
 
+/** What the limit would have to cover: one app, or all of them when they share. Null without a reading or a single number. */
+internal fun usualMinutes(draft: RuleDraft?, averageSeconds: Map<String, Long>): Int? {
+    if (draft == null || draft.apps.isEmpty() || (draft.apps.size > 1 && !draft.shared)) return null
+    return (draft.apps.sumOf { averageSeconds[it.packageName] ?: 0 } / 60).toInt().takeIf { it > 0 }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RuleEditorScreen(
     kind: RuleKind,
     state: RuleEditorUiState,
+    look: KeeperLook,
+    usualMinutes: Int?,
     onEdit: (RuleDraft.() -> RuleDraft) -> Unit,
     onPickApps: () -> Unit,
     onSave: () -> Unit,
@@ -118,11 +142,13 @@ fun RuleEditorScreen(
     LaunchedEffect(state.refusals) {
         if (state.refusals > 0) state.problems.minOrNull()?.let { anchors.getValue(it).bringIntoView() }
     }
+    val draft = state.draft
     PageScreen(
         title = stringResource(if (isLimit) R.string.b_limit else R.string.b_schedule),
         onBack = onBack,
+        field = if (!isLimit && draft != null && draft.isOvernight) Field.Night else Field.Limits,
         actions = {
-            if (!state.isNew && state.draft != null) {
+            if (!state.isNew && draft != null) {
                 SrIconButton(
                     R.drawable.ic_delete,
                     stringResource(if (isLimit) R.string.b_limit_delete else R.string.b_schedule_delete),
@@ -137,35 +163,48 @@ fun RuleEditorScreen(
                 Spacer(Modifier.height(12.dp))
             }
             PrimaryButton(
-                stringResource(if (isLimit) R.string.b_limit_save else R.string.b_schedule_save),
+                when {
+                    !isLimit -> stringResource(R.string.b_schedule_save)
+                    draft == null -> stringResource(R.string.b_limit_save)
+                    draft.minutes == 0 -> stringResource(R.string.b_limit_set_closed)
+                    else -> stringResource(R.string.b_limit_set, durationText(draft.minutes * 60L))
+                },
                 onSave,
                 Modifier.fillMaxWidth(),
-                enabled = state.draft != null,
+                enabled = draft != null,
                 loading = state.busy,
             )
         },
+        hero = {
+            if (draft != null) {
+                Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.NO_APPS))) {
+                    RuleHeader(draft, DraftProblem.NO_APPS in state.problems, onPickApps)
+                }
+                if (isLimit) {
+                    MinutesDial(draft, look, usualMinutes, onEdit)
+                } else {
+                    val seconds = Math.floorMod(draft.endMinute - draft.startMinute, RuleDraft.MAX_MINUTES) * 60L
+                    Small(stringResource(R.string.b_schedule_closed_for), Modifier.padding(top = 12.dp))
+                    PerchedNumber(
+                        totalText(seconds), look, Modifier.fillMaxWidth(), description = durationText(seconds), asleep = draft.isOvernight,
+                    )
+                }
+            }
+        },
     ) {
-        val draft = state.draft ?: return@PageScreen
-        SrTextField(
-            value = draft.name,
-            onValueChange = { onEdit { copy(name = it) } },
-            label = stringResource(R.string.b_name),
-            placeholder = stringResource(R.string.b_name_placeholder),
-            maxLength = RuleDraft.MAX_NAME,
-        )
-        if (isLimit) {
-            MinutesSection(draft, onEdit)
-        } else {
+        if (draft == null) return@PageScreen
+        if (!isLimit) {
             Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.EMPTY_WINDOW))) {
                 WindowSection(draft, onEdit)
             }
         }
-        Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.NO_APPS))) {
-            AppsSection(draft, onEdit, onPickApps)
-            if (DraftProblem.NO_APPS in state.problems) ErrorLine(stringResource(R.string.b_pick_app))
+        Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.NO_DAYS))) {
+            SectionTitle(stringResource(if (isLimit) R.string.b_days else R.string.b_days_start))
+            DayToggles(draft.days, { onEdit { copy(days = it) } })
+            if (DraftProblem.NO_DAYS in state.problems) ErrorLine(stringResource(R.string.b_pick_day), Modifier.padding(top = 8.dp))
         }
+        if (draft.apps.isNotEmpty()) AppsSection(draft, onEdit, onPickApps)
         if (isLimit && draft.apps.size > 1) {
-            Hairline()
             SwitchRow(
                 title = stringResource(R.string.b_limit_share),
                 detail = if (draft.shared) stringResource(R.string.b_limit_share_on, draft.minutes, draft.apps.size)
@@ -174,11 +213,14 @@ fun RuleEditorScreen(
                 onChange = { onEdit { copy(shared = it) } },
             )
         }
-        Column(Modifier.bringIntoViewRequester(anchors.getValue(DraftProblem.NO_DAYS))) {
-            SectionTitle(stringResource(if (isLimit) R.string.b_days else R.string.b_days_start))
-            DayToggles(draft.days, { onEdit { copy(days = it) } })
-            if (DraftProblem.NO_DAYS in state.problems) ErrorLine(stringResource(R.string.b_pick_day))
-        }
+        Spacer(Modifier.height(28.dp))
+        SrTextField(
+            value = draft.name,
+            onValueChange = { onEdit { copy(name = it) } },
+            label = stringResource(R.string.b_name),
+            placeholder = stringResource(R.string.b_name_placeholder),
+            maxLength = RuleDraft.MAX_NAME,
+        )
         Spacer(Modifier.height(24.dp))
     }
     if (confirmDelete) {
@@ -193,26 +235,67 @@ fun RuleEditorScreen(
     }
 }
 
+/** True when the window holds the middle of the night. The Keeper sleeps through it. */
+private val RuleDraft.isOvernight: Boolean
+    get() = Math.floorMod(3 * 60 - startMinute, RuleDraft.MAX_MINUTES) < Math.floorMod(endMinute - startMinute, RuleDraft.MAX_MINUTES)
+
+/** Which apps this is about. The icons are the ones from the tapped card. */
 @Composable
-private fun ColumnScope.MinutesSection(draft: RuleDraft, onEdit: (RuleDraft.() -> RuleDraft) -> Unit) {
-    val title = stringResource(R.string.b_minutes_a_day)
-    SectionTitle(title)
-    Stepper(
-        value = draft.minutes,
-        onChange = { onEdit { copy(minutes = it) } },
-        range = 0..RuleDraft.MAX_MINUTES,
-        text = stringResource(R.string.b_min, draft.minutes),
-        label = title,
-    )
-    Spacer(Modifier.height(12.dp))
-    ChipRow {
+private fun RuleHeader(draft: RuleDraft, missing: Boolean, onPickApps: () -> Unit) {
+    if (draft.apps.isEmpty()) {
+        SoftButton(stringResource(R.string.b_picker_title), onPickApps, Modifier.fillMaxWidth())
+        if (missing) ErrorLine(stringResource(R.string.b_pick_app), Modifier.padding(top = 8.dp))
+        return
+    }
+    val names = LocalContext.current.resources.appNames(draft.apps.map { it.label })
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        RuleIcons(draft.id, draft.apps)
+        Text(
+            draft.name.trim().ifEmpty { names }, Modifier.weight(1f), color = LocalField.current.ink,
+            style = SrType.headlineSmall.capScale(1.2f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** As long as the tail gets, one band for five minutes. A longer limit is a number with a stepper. */
+private const val DIAL_MINUTES = 180
+
+@Composable
+private fun MinutesDial(draft: RuleDraft, look: KeeperLook, usualMinutes: Int?, onEdit: (RuleDraft.() -> RuleDraft) -> Unit) {
+    var long by rememberSaveable { mutableStateOf(draft.minutes > DIAL_MINUTES) }
+    val label = stringResource(R.string.b_minutes_a_day)
+    val words = if (draft.minutes == 0) stringResource(R.string.b_limit_chip_closed)
+    else stringResource(R.string.b_limit_a_day, durationText(draft.minutes * 60L))
+    val change: (Int) -> Unit = { onEdit { copy(minutes = it) } }
+    if (long) {
+        PerchedNumber(totalText(draft.minutes * 60L), look, Modifier.fillMaxWidth(), description = words)
+        StepperRow(label, draft.minutes, change, 0..RuleDraft.MAX_MINUTES, durationText(draft.minutes * 60L), Modifier.padding(top = 20.dp), step = 15)
+    } else {
+        val usual = usualMinutes?.takeIf { it <= DIAL_MINUTES }
+        TailDial(
+            draft.minutes, change, look, label, words, Modifier.fillMaxWidth(), 0..DIAL_MINUTES,
+            usualMinutes = usual, usualLabel = usual?.let { stringResource(R.string.b_limit_usual, durationText(it * 60L)) },
+        )
+    }
+    ChipRow(Modifier.padding(top = 12.dp, bottom = 20.dp)) {
         listOf(0, 15, 30, 60).forEach { minutes ->
             Chip(
-                text = if (minutes == 0) stringResource(R.string.b_limit_chip_closed) else minutes.toString(),
+                text = if (minutes == 0) stringResource(R.string.b_limit_chip_closed) else stringResource(R.string.b_min, minutes),
                 selected = draft.minutes == minutes,
-                onClick = { onEdit { copy(minutes = minutes) } },
+                onClick = {
+                    long = false
+                    onEdit { copy(minutes = minutes) }
+                },
             )
         }
+        Chip(
+            text = stringResource(R.string.b_limit_chip_long),
+            selected = long,
+            onClick = {
+                long = !long
+                if (!long) onEdit { copy(minutes = minutes.coerceAtMost(DIAL_MINUTES)) }
+            },
+        )
     }
 }
 
@@ -222,7 +305,7 @@ private fun AppsSection(draft: RuleDraft, onEdit: (RuleDraft.() -> RuleDraft) ->
     draft.apps.forEach { app ->
         ListRow(
             title = app.label,
-            leading = { AppIcon(app.packageName, app.label) },
+            leading = { AppIcon(app.packageName, app.label, Modifier.travels("app/${app.packageName}")) },
             trailing = {
                 SrIconButton(
                     R.drawable.ic_close,
@@ -249,7 +332,7 @@ private fun WindowSection(draft: RuleDraft, onEdit: (RuleDraft.() -> RuleDraft) 
     }
     if (valid) {
         Spacer(Modifier.height(16.dp))
-        WindowStrand(draft.startMinute, draft.endMinute)
+        TailWindow(draft.startMinute, draft.endMinute)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Small("00:00")
             Small("12:00")
@@ -275,12 +358,11 @@ private fun WindowSection(draft: RuleDraft, onEdit: (RuleDraft.() -> RuleDraft) 
 
 @Composable
 private fun TimeField(label: String, minute: Int, wrong: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
-            .clip(shape)
+            .clip(CardShape)
             .background(Dye.raised)
-            .border(if (wrong) 2.dp else 1.5.dp, if (wrong) Dye.rust else Dye.outline, shape)
+            .border(if (wrong) 2.dp else 1.5.dp, if (wrong) Dye.rust else Dye.outline, CardShape)
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.b_schedule_change_time), onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.Start,

@@ -14,8 +14,11 @@ import java.time.ZoneId
 interface UsageRepository {
     fun hasAccess(): Boolean
 
-    /** Per package, since local midnight. Empty without access. */
+    /** Per package, since local midnight. Without access: only what was saved earlier today. */
     suspend fun todaySeconds(): Map<String, Long>
+
+    /** The package on screen right now, or null when that is unknown. */
+    suspend fun foreground(): String?
 
     /** One entry per date that has data; dates without any are missing. */
     suspend fun dailySeconds(from: LocalDate, toInclusive: LocalDate): Map<LocalDate, Map<String, Long>>
@@ -36,7 +39,17 @@ class UsageRepositoryImpl(
 ) : UsageRepository {
     override fun hasAccess(): Boolean = source.hasAccess()
 
-    override suspend fun todaySeconds(): Map<String, Long> = today().let { read(it, it)[it].orEmpty() }
+    override suspend fun todaySeconds(): Map<String, Long> = today().let { dailySeconds(it, it)[it].orEmpty() }
+
+    override suspend fun foreground(): String? {
+        if (!source.hasAccess()) return null
+        return withContext(io) {
+            val end = timeSource.wallClockSeconds() * 1000
+            val start = end - LOOKBACK_MILLIS
+            UsageFolder.fold(source.events(start, end), start, end)
+                .filter { it.toMillis == end }.maxByOrNull { it.fromMillis }?.packageName
+        }
+    }
 
     override suspend fun dailySeconds(from: LocalDate, toInclusive: LocalDate): Map<LocalDate, Map<String, Long>> {
         val result = sortedMapOf<LocalDate, MutableMap<String, Long>>()

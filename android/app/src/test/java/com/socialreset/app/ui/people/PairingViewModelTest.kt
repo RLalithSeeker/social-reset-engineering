@@ -125,7 +125,7 @@ class PairingViewModelTest {
 
         val answer = CompletableDeferred<PairingCoordinator.PendingPeer>()
         coEvery { pairing.joinPairing(any<PairingInvite>()) } coAnswers { answer.await() }
-        viewModel.setTyped(" socialreset://pair?sid=a&code=b ")
+        viewModel.setTyped(" socialreset://pair?sid=a&code=b.AAAAAAAAAAAAAAAAAAAAAA ")
         viewModel.useTyped()
         viewModel.useTyped()
         runCurrent()

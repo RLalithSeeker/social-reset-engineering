@@ -3,7 +3,7 @@ package com.socialreset.app.ui.insights
 import android.content.res.Resources
 import com.socialreset.app.insights.DaySummary
 import com.socialreset.app.insights.WeekRecap
-import com.socialreset.app.ui.thread.BandDay
+import com.socialreset.app.ui.today.BandDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

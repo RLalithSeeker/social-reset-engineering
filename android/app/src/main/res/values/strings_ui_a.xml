@@ -9,6 +9,7 @@
     <string name="a_counter">%1$d of %2$d</string>
     <string name="a_strictness_of">%1$d of 5, %2$s</string>
     <string name="a_thinking">%1$s is thinking</string>
+    <string name="a_hours_short">%1$d h</string>
     <string name="a_step_of">Step %1$d of %2$d</string>
     <string name="a_hour_rows">One row is one hour. %1$s in total, %2$s in limited apps</string>
     <string name="a_band_kept">%1$s kept</string>
@@ -38,7 +39,6 @@
     <string name="a_minutes_short">%1$d min</string>
     <string name="a_open_until">%1$s is open until %2$s.</string>
     <string name="a_ends_at">Ends at %1$s</string>
-    <string name="a_close_go_home">Close and go home</string>
 
     <!-- Today -->
     <string name="a_loading_today">Loading today</string>
@@ -53,6 +53,8 @@
     <string name="a_read_failed_text">This is the last reading, from %1$s.</string>
     <string name="a_no_reading">No reading</string>
     <string name="a_no_reading_text">Minutes are not being counted, so daily limits will not close anything.</string>
+    <string name="a_screen_time_today">Screen time today</string>
+    <string name="a_min_left_label">min left</string>
     <string name="a_so_far">So far today</string>
     <string name="a_less_than_usual">%1$s less than your usual %2$s</string>
     <string name="a_more_than_usual">%1$s more than your usual %2$s</string>
@@ -87,12 +89,6 @@
     <string name="a_until_tomorrow">until tomorrow, %1$s</string>
 
     <!-- Block screen -->
-    <string name="a_knot_tied">Two strands tied in a knot</string>
-    <string name="a_knot_waiting">Your strand, waiting for theirs</string>
-    <string name="a_knot_open">Your strand</string>
-    <string name="a_knot_slipped">The knot has slipped open</string>
-    <string name="a_knot_vouched">Your strand, held by another person</string>
-    <string name="a_knot_loosens">A knot that loosens as time passes</string>
     <string name="a_used_up_today">%1$s is used up for today.</string>
     <string name="a_closed_today">%1$s is closed today.</string>
     <string name="a_closed_today_text">That is how you set it. You can change it in Limits.</string>
@@ -107,7 +103,6 @@
     <string name="a_focus_opens_round">%1$s opens when this round of %2$s ends at %3$s.</string>
     <string name="a_on_hold">%1$s is on hold.</string>
     <string name="a_hold_again_in">You can check in again in %1$s.</string>
-    <string name="a_check_in_at">Check in at %1$s</string>
     <string name="a_check_in_with">Check in with %1$s</string>
     <string name="a_ask_person">Ask a person</string>
     <string name="a_ask_name">Ask %1$s</string>
@@ -131,20 +126,13 @@
     <string name="a_changed_mind">I changed my mind</string>
 
     <!-- Check-in -->
-    <string name="a_chat_limit">%1$s, limit reached</string>
-    <string name="a_chat_closed">%1$s, closed today</string>
-    <string name="a_chat_schedule">%1$s, %2$s is on</string>
     <string name="a_reply_to">Reply to %1$s</string>
     <string name="a_listening">I am listening</string>
-    <string name="a_ask_person_instead">Ask a person instead</string>
     <string name="a_offline">No connection.</string>
     <string name="a_offline_keeper">%1$s answers from this phone, with shorter words.</string>
     <string name="a_minute_pass">%1$d minute Pass</string>
     <string name="a_app_until">%1$s, until %2$s</string>
-    <string name="a_need_longer">Need longer? Say so. %1$d min is the most at a time.</string>
-    <string name="a_on_hold_card">%1$s is on hold</string>
-    <string name="a_hold_text">The knot loosens as time passes. You can check in again at %1$s.</string>
-    <string name="a_back_home">Back to home</string>
+    <string name="a_hold_text">You can check in again at %1$s.</string>
     <string name="a_passes_spent_text">%1$s is back at midnight. A person can still vouch for you.</string>
     <string name="a_remember_this">Remember this?</string>
     <string name="a_quoted">“%1$s”</string>
@@ -160,7 +148,6 @@
     <string name="a_pomodoro">Pomodoro</string>
     <string name="a_start_length">Start %1$s</string>
     <string name="a_length">Length</string>
-    <string name="a_one_turn">One turn is 15 minutes. Ends at %1$s.</string>
     <string name="a_pomodoro_text">%1$s of focus. Your apps open in each break.</string>
     <string name="a_pomodoro_text_single">%1$s of focus.</string>
     <string name="a_break">Break</string>
@@ -256,4 +243,20 @@
         <item quantity="one">Your app is open again, inside its limits.</item>
         <item quantity="other">Your %1$d apps are open again, inside their limits.</item>
     </plurals>
+    <string name="a_you_said">You said: %1$s</string>
+    <string name="a_say_reply">Need to reply</string>
+    <string name="a_say_break">Quick break</string>
+    <string name="a_say_bored">Bored</string>
+    <string name="a_say_longer">Can I have longer?</string>
+    <string name="a_most_at_a_time">%1$d min is the most at a time.</string>
+    <string name="a_pull_it_down">Pull it down to open it.</string>
+    <string name="a_waiting_picture">Waiting for an answer</string>
+    <string name="a_answered_picture">The creature of %1$s</string>
+    <string name="a_keeper_holds">%1$s, holding %2$s</string>
+    <string name="a_keeper_sits">%1$s, sitting on %2$s</string>
+    <string name="a_keeper_offers">%1$s, handing you %2$s</string>
+    <string name="a_keeper_open">The Keeper with an open lock</string>
+    <string name="a_keep_holding">Keep holding</string>
+    <string name="a_hold_to_end">Hold the button to end it.</string>
+    <string name="a_done_stars">Every star is where it belongs.</string>
 </resources>

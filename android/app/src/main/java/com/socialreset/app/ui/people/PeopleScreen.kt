@@ -1,64 +1,77 @@
 package com.socialreset.app.ui.people
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.socialreset.app.R
+import com.socialreset.app.keeper.Personality
+import com.socialreset.app.ui.block.Visitor
+import com.socialreset.app.ui.crew.Keeper
+import com.socialreset.app.ui.crew.KeeperLook
+import com.socialreset.app.ui.crew.KeeperThumb
+import com.socialreset.app.ui.crew.Mood
+import com.socialreset.app.ui.crew.Pose
+import com.socialreset.app.ui.crew.TailBar
+import com.socialreset.app.ui.crew.look
+import com.socialreset.app.ui.crew.peerLook
+import com.socialreset.app.ui.crew.rememberKeeperState
 import com.socialreset.app.ui.insights.dayMonth
 import com.socialreset.app.ui.insights.dayName
 import com.socialreset.app.ui.kit.Body
-import com.socialreset.app.ui.kit.CardState
-import com.socialreset.app.ui.kit.Hairline
 import com.socialreset.app.ui.kit.Headline
 import com.socialreset.app.ui.kit.IconLook
 import com.socialreset.app.ui.kit.LocalSnack
 import com.socialreset.app.ui.kit.OnResume
 import com.socialreset.app.ui.kit.PersonButton
+import com.socialreset.app.ui.kit.PlainCard
 import com.socialreset.app.ui.kit.QuietButton
 import com.socialreset.app.ui.kit.Skeleton
 import com.socialreset.app.ui.kit.Small
 import com.socialreset.app.ui.kit.SrIconButton
 import com.socialreset.app.ui.kit.SrSheet
-import com.socialreset.app.ui.kit.StateCard
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
 import com.socialreset.app.ui.kit.SwitchRow
 import com.socialreset.app.ui.kit.TabScreen
+import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.clockTime
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.durationText
 import com.socialreset.app.ui.kit.rememberDelayed
 import com.socialreset.app.ui.limits.ConfirmDialog
 import com.socialreset.app.ui.theme.Dye
+import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.SrType
-import com.socialreset.app.ui.thread.OpenLoop
-import com.socialreset.app.ui.thread.UsageStrand
-import com.socialreset.app.ui.thread.bleed
+import com.socialreset.app.ui.today.rememberOwnLook
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -92,7 +105,7 @@ fun PeopleRoute(onPair: (PairingMode) -> Unit, onOpenRequest: (sessionId: String
     }
     OnResume { viewModel.refresh() }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    PeopleScreen(state, onPair, onOpenRequest, viewModel.setSharing, viewModel.remove, viewModel.retryConnection)
+    PeopleScreen(state, onPair, onOpenRequest, viewModel.setSharing, viewModel.remove, viewModel.retryConnection, rememberOwnLook())
 }
 
 @Composable
@@ -103,6 +116,7 @@ fun PeopleScreen(
     onSetSharing: (Boolean) -> Unit,
     onRemove: (String) -> Unit,
     onRetryConnection: () -> Unit,
+    look: KeeperLook = Personality.GENTLE.look,
 ) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -115,11 +129,13 @@ fun PeopleScreen(
                 SrIconButton(R.drawable.ic_plus, stringResource(R.string.b_pair_title), { onPair(PairingMode.Show) }, look = IconLook.Indigo)
             }
         },
+        field = Field.People,
+        hero = if (state.loading || state.people.isEmpty()) null else ({ Company(state, look, onOpenRequest) }),
     ) {
         when {
             state.loading -> PeopleSkeleton(rememberDelayed(true))
-            state.people.isEmpty() -> PeopleEmpty(onPair)
-            else -> PeopleList(state, onOpenRequest, onSetSharing, onRetryConnection) { openId = it }
+            state.people.isEmpty() -> PeopleEmpty(look, onPair)
+            else -> PeopleList(state, look, onSetSharing, onRetryConnection) { openId = it }
         }
     }
     state.people.firstOrNull { it.deviceId == openId }?.let { person ->
@@ -136,14 +152,48 @@ fun PeopleScreen(
     }
 }
 
+/** Your Keeper among the creatures of the people it knows. The one who asks for something steps forward and waves. */
+@Composable
+private fun ColumnScope.Company(state: PeopleUiState, look: KeeperLook, onOpenRequest: (String) -> Unit) {
+    val asking = state.requests.firstOrNull()
+    if (asking != null) {
+        val app = asking.appLabel ?: stringResource(R.string.b_an_app)
+        val seed = state.people.firstOrNull { it.name == asking.name }?.deviceId ?: asking.name
+        Headline(stringResource(R.string.b_request_title, asking.name, app))
+        Row(
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp), Arrangement.spacedBy(4.dp), Alignment.Bottom,
+        ) {
+            Keeper(look, Modifier.size(104.dp, 130.dp), mood = Mood.Listen)
+            Visitor(peerLook(seed), Modifier.size(140.dp, 175.dp), mood = Mood.Listen)
+        }
+        PersonButton(
+            stringResource(R.string.b_request_answer, asking.name), { onOpenRequest(asking.sessionId) }, Modifier.padding(top = 12.dp), filled = true,
+        )
+        state.requests.drop(1).forEach { request ->
+            Body(
+                stringResource(R.string.b_request_title, request.name, request.appLabel ?: stringResource(R.string.b_an_app)),
+                Modifier.padding(top = 16.dp),
+            )
+            PersonButton(
+                stringResource(R.string.b_request_answer, request.name), { onOpenRequest(request.sessionId) }, Modifier.padding(top = 8.dp),
+            )
+        }
+    } else {
+        Row(Modifier.align(Alignment.CenterHorizontally), Arrangement.spacedBy(0.dp), Alignment.Bottom) {
+            Keeper(look, Modifier.size(136.dp, 170.dp), mood = Mood.Joy)
+            state.people.take(2).forEach { KeeperThumb(peerLook(it.deviceId), Modifier.size(88.dp, 110.dp)) }
+        }
+    }
+}
+
 @Composable
 private fun PeopleList(
     state: PeopleUiState,
-    onOpenRequest: (String) -> Unit,
+    look: KeeperLook,
     onSetSharing: (Boolean) -> Unit,
     onRetryConnection: () -> Unit,
     onOpenPerson: (String) -> Unit,
-) {
+) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (state.offline) {
         Strip(
             StripKind.Offline,
@@ -153,33 +203,23 @@ private fun PeopleList(
             action = stringResource(R.string.b_try_again),
             onAction = onRetryConnection,
         )
-        Spacer(Modifier.height(16.dp))
-    }
-    state.requests.forEach { request ->
-        val app = request.appLabel ?: stringResource(R.string.b_an_app)
-        StateCard(CardState.Person) {
-            Body(stringResource(R.string.b_request_title, request.name, app))
-            Spacer(Modifier.height(12.dp))
-            PersonButton(stringResource(R.string.b_request_answer, request.name), { onOpenRequest(request.sessionId) }, Modifier.fillMaxWidth())
-        }
-        Spacer(Modifier.height(16.dp))
     }
     Body(stringResource(R.string.b_people_this_week))
-    Spacer(Modifier.height(12.dp))
-    Hairline()
     PersonBlock(
+        look = look,
         name = stringResource(R.string.b_people_you),
         totals = state.me,
         fraction = state.me?.let(state::focusFraction),
-        color = Dye.madder,
+        color = null,
         text = state.me?.let { totalsText(it) } ?: stringResource(R.string.b_people_me_failed),
         note = null,
+        modifier = Modifier.arrive(0),
     )
-    state.people.forEach { person ->
-        Hairline()
+    state.people.forEachIndexed { index, person ->
         val shared = person.shared
         val totals = (shared as? Shared.ThisWeek)?.totals
         PersonBlock(
+            look = peerLook(person.deviceId),
             name = person.name,
             totals = totals,
             fraction = totals?.let(state::focusFraction),
@@ -194,19 +234,18 @@ private fun PeopleList(
                 is Shared.Earlier -> stringResource(R.string.b_people_last_update, dayMonth(shared.updatedOn))
                 is Shared.ThisWeek -> shared.staleSince?.let { stringResource(R.string.b_people_last_update, dayName(it)) }
             },
+            modifier = Modifier.arrive(index + 1),
             onClick = { onOpenPerson(person.deviceId) },
         )
     }
     Small(stringResource(R.string.b_people_strand_help))
-    Spacer(Modifier.height(16.dp))
-    Hairline()
     SwitchRow(
         title = stringResource(R.string.b_people_share),
         detail = stringResource(R.string.b_people_share_detail),
         checked = state.sharing,
         onChange = onSetSharing,
     )
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(12.dp))
 }
 
 private fun clockTimeOrDay(epochSeconds: Long, today: LocalDate): String {
@@ -226,30 +265,33 @@ private fun totalsText(totals: WeekTotals): String = stringResource(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PersonBlock(
+    look: KeeperLook,
     name: String,
     totals: WeekTotals?,
     fraction: Float?,
-    color: Color,
+    color: Color?,
     text: String,
     note: String?,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    Column(
-        Modifier.fillMaxWidth()
-            .then(
-                if (onClick == null) Modifier.semantics(mergeDescendants = true) {}
-                else Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.b_person_open), onClick = onClick)
-            )
-            .padding(vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val open = stringResource(R.string.b_person_open)
+    PlainCard(
+        if (onClick == null) modifier.semantics(mergeDescendants = true) {} else modifier.semantics { onClick(open, null) },
+        onClick = onClick,
     ) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(name, Modifier.semantics { heading() }, style = SrType.headlineSmall)
-            if (totals != null) Small(pluralStringResource(R.plurals.b_kept_days, totals.keptDays, totals.keptDays))
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            KeeperThumb(look, Modifier.size(52.dp, 65.dp))
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(name, Modifier.semantics { heading() }, style = SrType.headlineSmall)
+                if (totals != null) Small(pluralStringResource(R.plurals.b_kept_days, totals.keptDays, totals.keptDays))
+            }
         }
-        if (fraction != null) UsageStrand(fraction, color = color, wraps = false)
-        Body(text)
-        if (note != null) Small(note)
+        Column(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
+            if (fraction != null) TailBar(fraction, Modifier.fillMaxWidth(), color = color)
+            Body(text)
+            if (note != null) Small(note)
+        }
     }
 }
 
@@ -257,6 +299,8 @@ private fun PersonBlock(
 private fun PersonSheet(person: Person, today: LocalDate, onRemove: () -> Unit, onDismiss: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     SrSheet(onDismiss = onDismiss, title = person.name) {
+        KeeperThumb(peerLook(person.deviceId), Modifier.align(Alignment.CenterHorizontally).size(128.dp, 160.dp), awake = true)
+        Spacer(Modifier.height(12.dp))
         Body(stringResource(R.string.b_person_paired_on, dayMonth(person.pairedOn, today)))
         Spacer(Modifier.height(8.dp))
         Body(stringResource(R.string.b_person_phrase, person.phrase))
@@ -278,10 +322,19 @@ private fun PersonSheet(person: Person, today: LocalDate, onRemove: () -> Unit, 
     }
 }
 
+/** Your Keeper waves at a place that is still free. */
 @Composable
-private fun ColumnScope.PeopleEmpty(onPair: (PairingMode) -> Unit) {
+private fun ColumnScope.PeopleEmpty(look: KeeperLook, onPair: (PairingMode) -> Unit) {
+    val keeper = rememberKeeperState()
+    LaunchedEffect(Unit) { keeper.lookAt(1f, 0f) }
+    val picture = stringResource(R.string.b_people_empty_picture)
     Spacer(Modifier.weight(1f))
-    OpenLoop(Modifier.bleed(), dashedPartner = true, description = stringResource(R.string.b_people_empty_picture))
+    Row(
+        Modifier.align(Alignment.CenterHorizontally).semantics { contentDescription = picture }, Arrangement.spacedBy(4.dp), Alignment.Bottom,
+    ) {
+        Keeper(look, Modifier.size(160.dp, 200.dp), Pose.Wave, state = keeper)
+        KeeperThumb(peerLook(""), Modifier.size(112.dp, 140.dp).alpha(.22f))
+    }
     Spacer(Modifier.height(16.dp))
     Headline(stringResource(R.string.b_people_empty_title))
     Spacer(Modifier.height(8.dp))

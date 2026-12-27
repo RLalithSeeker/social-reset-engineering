@@ -1,8 +1,9 @@
 package com.socialreset.app.ui.kit
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,14 +27,13 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,11 +43,23 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,19 +72,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.socialreset.app.R
+import com.socialreset.app.ui.crew.Ribbon
+import com.socialreset.app.ui.crew.native
 import com.socialreset.app.ui.theme.Dye
-import com.socialreset.app.ui.theme.Ease
 import com.socialreset.app.ui.theme.Field
+import com.socialreset.app.ui.theme.Hue
 import com.socialreset.app.ui.theme.LocalField
+import com.socialreset.app.ui.theme.Springs
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.capScale
 import com.socialreset.app.ui.theme.tnum
-import com.socialreset.app.ui.thread.thread
-import com.socialreset.app.ui.thread.wraps
-import kotlinx.coroutines.delay
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun Chip(
@@ -85,20 +98,25 @@ fun Chip(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
-    val person = LocalField.current == Field.Indigo
-    val fill by animateColorAsState(
-        when {
-            selected -> if (person) Dye.indigo else Dye.madderTint
-            pressed -> Dye.sunken
-            else -> Color.Transparent
-        },
-        tween(180, easing = Ease.standard), label = "chip",
-    )
-    val ink = if (!selected) Dye.ink else if (person) Dye.onStrong else Dye.madderDeep
+    val field = LocalField.current
+    val haptics = rememberHaptics()
+    val grown by animateFloatAsState(if (selected) 1f else 0f, Springs.bouncy(), label = "chip")
+    val on = if (field == Field.Indigo) Dye.indigo else Dye.ink
+    val rest = if (field.dark) Color.White.copy(alpha = if (pressed) .24f else .14f) else if (field.quiet) (if (pressed) Dye.line else Dye.sunken) else Dye.raised.copy(alpha = .75f)
+    val ink = if (selected) Dye.onStrong else field.ink
     Row(
-        modifier.focusRing(focused).clip(CircleShape).background(fill)
-            .then(if (selected) Modifier else Modifier.border(1.5.dp, if (person) Dye.indigo else Dye.outline, CircleShape))
-            .selectable(selected, source, ripple(), role = Role.Button, onClick = onClick)
+        modifier.sink(source).focusRing(focused, 19.dp).clip(ChipShape).background(rest)
+            .drawBehind {
+                // The colour swells out of the middle.
+                if (grown > .01f) drawRoundRect(
+                    if (field.dark) Dye.madder else on,
+                    Offset(size.width * (1 - grown) / 2, size.height * (1 - grown) / 2), Size(size.width * grown, size.height * grown), CornerRadius(19.dp.toPx()),
+                )
+            }
+            .selectable(selected, source, null, role = Role.Button) {
+                haptics.play(Feel.Tick)
+                onClick()
+            }
             .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -109,6 +127,8 @@ fun Chip(
     }
 }
 
+private val ChipShape = RoundedCornerShape(19.dp)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) = FlowRow(
@@ -118,26 +138,35 @@ fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Fl
 ) { content() }
 
 @Composable
-fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().background(Dye.sunken, CircleShape).padding(horizontal = 4.dp).selectableGroup(),
-) {
-    options.forEachIndexed { i, option ->
-        val source = remember { MutableInteractionSource() }
-        val focused by source.collectIsFocusedAsState()
-        val fill by animateColorAsState(
-            if (i == selected) Dye.raised else Dye.sunken, tween(180, easing = Ease.standard), label = "segment",
-        )
-        Box(
-            Modifier.weight(1f)
-                .selectable(i == selected, source, null, role = Role.Tab) { onSelect(i) }
-                .padding(vertical = 4.dp).focusRing(focused).clip(CircleShape).background(fill)
-                .heightIn(min = 44.dp).padding(horizontal = 8.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text(option, style = SrType.label, textAlign = TextAlign.Center) }
+fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val at by animateFloatAsState(selected.toFloat(), Springs.bouncy(), label = "segment")
+    val field = LocalField.current
+    val haptics = rememberHaptics()
+    Row(
+        modifier.fillMaxWidth().background(field.ink.copy(alpha = if (field.dark) .16f else .08f), RoundedCornerShape(22.dp)).padding(4.dp)
+            .drawBehind {
+                val w = size.width / options.size.coerceAtLeast(1)
+                drawRoundRect(if (field.dark) Hue.cream else Dye.raised, Offset(w * at, 0f), Size(w, size.height), CornerRadius(18.dp.toPx()))
+            }
+            .selectableGroup(),
+    ) {
+        options.forEachIndexed { i, option ->
+            val source = remember { MutableInteractionSource() }
+            val focused by source.collectIsFocusedAsState()
+            Box(
+                Modifier.weight(1f)
+                    .selectable(i == selected, source, null, role = Role.Tab) {
+                        haptics.play(Feel.Tick)
+                        onSelect(i)
+                    }
+                    .sink(source).focusRing(focused, 18.dp).heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(option, style = SrType.label, color = if (i == selected) Dye.ink else field.ink, textAlign = TextAlign.Center) }
+        }
     }
 }
 
-/** A round button that repeats while it is held. */
+/** A soft key that repeats while it is held. */
 @Composable
 internal fun RepeatButton(@DrawableRes icon: Int, label: String, enabled: Boolean, large: Boolean, onStep: () -> Unit) {
     val source = remember { MutableInteractionSource() }
@@ -156,17 +185,18 @@ internal fun RepeatButton(@DrawableRes icon: Int, label: String, enabled: Boolea
             delay(90)
         }
     }
-    val light = LocalField.current == Field.Ground || LocalField.current == Field.Raised
+    val field = LocalField.current
+    val shape = RoundedCornerShape(if (large) 21.dp else 18.dp)
     Box(
-        Modifier.size(if (large) 56.dp else 48.dp).focusRing(focused).clip(CircleShape)
-            .background(if (light) (if (pressed) Dye.line else Dye.sunken) else (if (pressed) Dye.sunken else Dye.raised))
-            .clickable(source, ripple(), enabled = enabled, role = Role.Button) {
+        Modifier.size(if (large) 56.dp else 48.dp).sink(source).focusRing(focused, 20.dp).clip(shape)
+            .background(if (field.dark) Color.White.copy(alpha = if (pressed) .26f else .16f) else if (field.quiet) (if (pressed) Dye.line else Dye.sunken) else (if (pressed) Dye.sunken else Dye.raised))
+            .clickable(source, null, enabled = enabled, role = Role.Button) {
                 if (repeated.value) repeated.value = false else step()
             }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(if (large) 24.dp else 20.dp), tint = if (enabled) Dye.ink else Dye.outline)
+        Icon(painterResource(icon), null, Modifier.size(if (large) 24.dp else 20.dp), tint = if (enabled) field.ink else field.ink.copy(alpha = .4f))
     }
 }
 
@@ -184,6 +214,7 @@ fun Stepper(
     Text(
         text,
         Modifier.weight(1f).spokenValue(label, text),
+        color = LocalField.current.ink,
         style = SrType.display.copy(fontSize = SrType.display.fontSize * .88f).capScale(1.08f),
         textAlign = TextAlign.Center,
         maxLines = 1,
@@ -231,37 +262,49 @@ fun StepperRow(
     modifier: Modifier = Modifier,
     step: Int = 1,
 ) = Row(modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-    Text(label, Modifier.weight(1f).clearAndSetSemantics { }, style = SrType.title)
+    Text(label, Modifier.weight(1f).clearAndSetSemantics { }, color = LocalField.current.ink, style = SrType.title)
     StepperFrame(value, onChange, range, label, Modifier.weight(2f), step, large = false) {
         Text(
-            text, Modifier.weight(1f).spokenValue(label, text),
+            text, Modifier.weight(1f).spokenValue(label, text), color = LocalField.current.ink,
             style = SrType.headlineSmall.tnum().capScale(1.15f), textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
         )
     }
 }
 
+/** A small padlock on a rail: shut is on. Its shackle pops when it is switched off. */
 @Composable
-private fun SwitchFace(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier, enabled: Boolean) = Switch(
-    checked, onChange, modifier,
-    thumbContent = if (checked) {
-        { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp)) }
-    } else null,
-    enabled = enabled,
-    colors = SwitchDefaults.colors(
-        checkedThumbColor = Dye.onStrong,
-        checkedTrackColor = Dye.madder,
-        checkedIconColor = Dye.madder,
-        uncheckedThumbColor = Dye.outline,
-        uncheckedTrackColor = Dye.sunken,
-        uncheckedBorderColor = Dye.outline,
-        disabledCheckedThumbColor = Dye.inkSoft,
-        disabledCheckedTrackColor = Dye.sunken,
-        disabledCheckedIconColor = Dye.sunken,
-        disabledUncheckedThumbColor = Dye.outline,
-        disabledUncheckedTrackColor = Dye.sunken,
-        disabledUncheckedBorderColor = Dye.sunken,
-    ),
-)
+private fun SwitchFace(checked: Boolean, onChange: ((Boolean) -> Unit)?, modifier: Modifier, enabled: Boolean) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val haptics = rememberHaptics()
+    val v by animateFloatAsState(if (checked) 1f else 0f, spring(.52f, 280f), label = "switch")
+    val touch = if (onChange == null) Modifier else Modifier.toggleable(checked, source, null, enabled, Role.Switch) {
+        haptics.play(Feel.Clack)
+        onChange(it)
+    }
+    Box(modifier.then(touch).size(66.dp, 48.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(62.dp, 36.dp).focusRing(focused)) {
+            val d = 1.dp.toPx()
+            val u = v.coerceIn(0f, 1f)
+            val dim = if (enabled) 1f else .45f
+            drawRoundRect(lerp(Dye.outline, Dye.indigo, u).copy(alpha = dim), cornerRadius = CornerRadius(18 * d))
+            translate((18 + 26 * v) * d, 19 * d) {
+                rotate((1 - u) * 34, Offset(5.5f * d, -3 * d)) {
+                    val shackle = Path().apply {
+                        moveTo(5.5f * d, -2 * d)
+                        lineTo(5.5f * d, -6 * d)
+                        arcTo(Rect(-5.5f * d, -11.5f * d, 5.5f * d, -.5f * d), 0f, -180f, false)
+                        lineTo(-5.5f * d, -3 * d)
+                    }
+                    drawPath(shackle, (if (u > .5f) Hue.goldHi else Dye.onStrong).copy(alpha = dim), style = Stroke(3.6f * d, cap = StrokeCap.Round))
+                }
+                drawRoundRect(Brush.verticalGradient(listOf(Hue.redHi, Hue.red), -4 * d, 13 * d), Offset(-11 * d, -4 * d), Size(22 * d, 18 * d), CornerRadius(6.5f * d), alpha = dim)
+                drawCircle(Dye.ink, 2.5f * d, Offset(0f, 3.5f * d))
+                drawRoundRect(Dye.ink, Offset(-1.3f * d, 3.5f * d), Size(2.6f * d, 6 * d), CornerRadius(1.2f * d))
+            }
+        }
+    }
+}
 
 @Composable
 fun SrSwitch(
@@ -280,74 +323,98 @@ fun SwitchRow(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-) = Row(
-    modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-        .heightIn(min = 64.dp).padding(vertical = 14.dp),
-    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
 ) {
-    Column(Modifier.weight(1f)) {
-        Text(title, style = SrType.title)
-        if (detail != null) Small(detail)
+    val haptics = rememberHaptics()
+    Row(
+        modifier.fillMaxWidth()
+            .toggleable(checked, enabled = enabled, role = Role.Switch) {
+                haptics.play(Feel.Clack)
+                onChange(it)
+            }
+            .heightIn(min = 64.dp).padding(vertical = 12.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = LocalField.current.ink, style = SrType.title)
+            if (detail != null) Small(detail)
+        }
+        SwitchFace(checked, null, Modifier, enabled)
     }
-    SwitchFace(checked, null, Modifier, enabled)
 }
 
 @Composable
 fun DayToggles(days: Set<Int>, onChange: (Set<Int>) -> Unit, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth()) {
+    val haptics = rememberHaptics()
     for (day in DayOfWeek.entries) {
         val on = day.value in days
         val source = remember { MutableInteractionSource() }
         val focused by source.collectIsFocusedAsState()
+        val grown by animateFloatAsState(if (on) 1f else 0f, Springs.bouncy(), label = "day")
         val name = day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
         Box(
-            Modifier.weight(1f).height(48.dp)
-                .toggleable(on, source, null, role = Role.Checkbox) { onChange(if (it) days + day.value else days - day.value) }
+            Modifier.weight(1f).height(50.dp)
+                .toggleable(on, source, null, role = Role.Checkbox) {
+                    haptics.play(Feel.Tick)
+                    onChange(if (it) days + day.value else days - day.value)
+                }
                 .semantics { contentDescription = name },
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.size(42.dp).focusRing(focused).clip(CircleShape)
-                    .then(if (on) Modifier.background(Dye.madder) else Modifier.border(1.5.dp, Dye.outline, CircleShape)),
+                Modifier.padding(horizontal = 2.dp).fillMaxWidth().height(46.dp).sink(source).focusRing(focused, 16.dp).clip(DayShape)
+                    .background(if (LocalField.current == Field.Raised) Dye.sunken else Dye.raised).border(1.dp, Dye.ink.copy(alpha = .16f), DayShape)
+                    .drawBehind {
+                        if (grown > .01f) drawRoundRect(
+                            Dye.indigo, Offset(size.width * (1 - grown) / 2, size.height * (1 - grown) / 2), Size(size.width * grown, size.height * grown), CornerRadius(16.dp.toPx()),
+                        )
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    name.take(1), Modifier.clearAndSetSemantics { },
-                    style = SrType.label.capScale(1.3f), color = if (on) Dye.onStrong else Dye.ink,
+                    name.take(if (LocalDensity.current.fontScale > 1.2f) 1 else 2), Modifier.clearAndSetSemantics { },
+                    style = SrType.label.capScale(1.3f), color = if (on) Dye.onStrong else Dye.ink, maxLines = 1,
                 )
             }
         }
     }
 }
 
+private val DayShape = RoundedCornerShape(16.dp)
+
 @Composable
 fun RadioRow(title: String, detail: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     Row(
-        modifier.fillMaxWidth().focusRing(focused, 8.dp)
-            .selectable(selected, source, ripple(), role = Role.RadioButton, onClick = onClick)
+        modifier.fillMaxWidth().sink(source).focusRing(focused, 12.dp)
+            .selectable(selected, source, null, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 60.dp).padding(vertical = 8.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(24.dp).border(if (selected) 8.dp else 2.dp, if (selected) Dye.ink else Dye.outline, CircleShape)
-        )
-        Text(title, Modifier.weight(1f), style = SrType.title)
+        val ring by animateDpAsState(if (selected) 8.dp else 2.dp, Springs.settle(), label = "radio")
+        Box(Modifier.size(26.dp).border(ring.coerceAtLeast(1.dp), if (selected) Dye.madder else Dye.outline, CircleShape))
+        Text(title, Modifier.weight(1f), color = LocalField.current.ink, style = SrType.title)
         Small(detail, textAlign = TextAlign.End)
     }
 }
 
-/** Five wraps on one line; the ones up to [value] are tied. */
+/** Five bands of tail: the more of it lies there, the stricter. */
 @Composable
-fun StrictnessPicker(value: Int, onChange: (Int) -> Unit, names: List<String>, modifier: Modifier = Modifier) =
-    Box(modifier.fillMaxWidth().height(64.dp)) {
+fun StrictnessPicker(value: Int, onChange: (Int) -> Unit, names: List<String>, modifier: Modifier = Modifier) {
+    val haptics = rememberHaptics()
+    Box(modifier.fillMaxWidth().height(60.dp)) {
+        val ribbon = remember { Ribbon() }
+        val grown by animateFloatAsState(value.toFloat(), Springs.bouncy(), label = "strictness")
+        val ink = LocalField.current.ink
         Canvas(Modifier.matchParentSize()) {
-            val d = 1.dp.toPx()
-            thread(Offset(6 * d, center.y), Offset(size.width - 6 * d, center.y), Dye.ink, 3 * d)
-            for (i in 0 until 5) {
-                val on = i < value
-                wraps(size.width * (i + .5f) / 5, center.y, (if (on) 7 else 4) * d, if (on) Dye.ink else Dye.outline, if (on) 1.15f else 1.5f)
-            }
+            val thick = 30.dp.toPx()
+            drawRoundRect(ink.copy(alpha = .10f), Offset(0f, center.y - thick * .62f), Size(size.width, thick * 1.24f), CornerRadius(thick * .62f))
+            val inset = thick * .62f
+            val room = size.width - 2 * inset
+            for (i in 1..5) drawCircle(ink.copy(alpha = .28f), 3.dp.toPx(), Offset(inset + room * (i - .5f) / 5, center.y))
+            ribbon.clear()
+            for (i in 0..14) ribbon.add(inset + room * grown / 5 * i / 14f, center.y + kotlin.math.sin(i * .7f) * 1.2f.dp.toPx())
+            native { ribbon.draw(this, thick, grown.coerceAtLeast(.2f), flat = true) }
         }
         Row(Modifier.matchParentSize().selectableGroup()) {
             for (i in 1..5) {
@@ -355,13 +422,17 @@ fun StrictnessPicker(value: Int, onChange: (Int) -> Unit, names: List<String>, m
                 val focused by source.collectIsFocusedAsState()
                 val words = stringResource(R.string.a_strictness_of, i, names.getOrElse(i - 1) { "" })
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().focusRing(focused, 16.dp).clip(CardShape)
-                        .selectable(i == value, source, ripple(), role = Role.RadioButton) { onChange(i) }
+                    Modifier.weight(1f).fillMaxHeight().focusRing(focused, 16.dp)
+                        .selectable(i == value, source, null, role = Role.RadioButton) {
+                            haptics.play(Feel.Tick)
+                            onChange(i)
+                        }
                         .semantics { contentDescription = words },
                 )
             }
         }
     }
+}
 
 @Composable
 fun SrTextField(
@@ -400,11 +471,11 @@ fun SrTextField(
         cursorBrush = SolidColor(Dye.madder),
         decorationBox = { input ->
             Column {
-                if (label != null) Text(label, Modifier.padding(bottom = 6.dp), style = SrType.label)
-                val edge = if (error != null) Dye.rust else if (focused) Dye.madder else Dye.outline
+                if (label != null) Text(label, Modifier.padding(bottom = 8.dp), color = LocalField.current.ink, style = SrType.label)
+                val edge = if (error != null) Dye.rust else if (focused) Dye.indigo else Dye.outline
                 Row(
-                    Modifier.fillMaxWidth().background(if (enabled) Dye.raised else Dye.sunken, CardShape)
-                        .border(if (error != null || focused) 2.dp else 1.5.dp, edge, CardShape)
+                    Modifier.fillMaxWidth().background(if (enabled) Dye.raised else Dye.sunken, FieldShape)
+                        .border(if (error != null || focused) 2.5.dp else 1.5.dp, edge, FieldShape)
                         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 14.dp),
                     Arrangement.spacedBy(12.dp),
                     if (singleLine) Alignment.CenterVertically else Alignment.Top,
@@ -424,3 +495,5 @@ fun SrTextField(
         Small(stringResource(R.string.a_counter, value.length, maxLength), Modifier.fillMaxWidth().padding(top = 4.dp), textAlign = TextAlign.End)
     }
 }
+
+private val FieldShape = RoundedCornerShape(22.dp)

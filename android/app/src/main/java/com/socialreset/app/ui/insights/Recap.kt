@@ -11,7 +11,7 @@ import com.socialreset.app.passes.PassSource
 import com.socialreset.app.ui.kit.durationText
 import com.socialreset.app.ui.kit.totalText
 import com.socialreset.app.ui.limits.joinNames
-import com.socialreset.app.ui.thread.BandDay
+import com.socialreset.app.ui.today.BandDay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

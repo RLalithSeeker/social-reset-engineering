@@ -4,10 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.socialreset.app.core.logging.Log
+import com.socialreset.app.keeper.KeeperRepository
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.rules.Rule
 import com.socialreset.app.rules.RuleRepository
+import com.socialreset.app.ui.keeper.setCloud
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class OnboardingStep { WELCOME, APPS, MINUTES, PERMISSIONS }
+enum class OnboardingStep { WELCOME, APPS, MINUTES, KEEPER, PERMISSIONS }
 
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
@@ -24,7 +26,11 @@ data class OnboardingUiState(
     val saveFailed: Boolean = false,
 )
 
-class OnboardingViewModel(private val rules: RuleRepository, private val saved: SavedStateHandle) : ViewModel() {
+class OnboardingViewModel(
+    private val rules: RuleRepository,
+    private val keeper: KeeperRepository,
+    private val saved: SavedStateHandle,
+) : ViewModel() {
     private val _state = MutableStateFlow(
         OnboardingUiState(
             step = saved.get<String>(STEP)?.let(OnboardingStep::valueOf) ?: OnboardingStep.WELCOME,
@@ -46,23 +52,33 @@ class OnboardingViewModel(private val rules: RuleRepository, private val saved: 
     }
 
     fun setLimit(apps: List<AppRef>, name: String) {
-        val now = _state.value
-        if (now.saving || apps.isEmpty()) return
+        if (apps.isEmpty()) return
+        store {
+            rules.upsert(
+                DailyLimit(
+                    name = name, apps = apps, minutesPerDay = _state.value.minutes.coerceIn(0, 1440), shared = apps.size > 1,
+                    id = ruleId, policyId = policyId,
+                )
+            )
+        }
+    }
+
+    /** Both answers lead on. */
+    fun setCloud(allowed: Boolean) = store { keeper.setCloud(allowed) }
+
+    /** The next step comes only when this one is saved. */
+    private fun store(save: suspend () -> Unit) {
+        if (_state.value.saving) return
         _state.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
             try {
-                rules.upsert(
-                    DailyLimit(
-                        name = name, apps = apps, minutesPerDay = now.minutes.coerceIn(0, 1440), shared = apps.size > 1,
-                        id = ruleId, policyId = policyId,
-                    )
-                )
+                save()
                 _state.update { it.copy(saving = false) }
                 next()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("Could not save the first limit", e)
+                Log.e("Could not save an onboarding step", e)
                 _state.update { it.copy(saving = false, saveFailed = true) }
             }
         }

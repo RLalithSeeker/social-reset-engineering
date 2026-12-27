@@ -53,7 +53,11 @@ class AccessibilityEnforcementService : AccessibilityService() {
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch {
             val ready = container.filterNotNull().first()
-            if (monitor == null) startMonitor(ready)
+            if (monitor != null) return@launch
+            startMonitor(ready)
+            // After a restart the app in front sends no event, so its Pass would never run out.
+            val front = ready.usageRepository.foreground() ?: return@launch
+            monitor?.takeIf { it.current == null }?.onForeground(front)
         }
     }
 

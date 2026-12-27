@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <color name="ground">#F7E6DB</color>
-    <color name="turmeric">#F2B134</color>
+    <color name="ground">#F6FBFA</color>
+    <color name="aqua">#A6DBDC</color>
+    <color name="block">#0C5A63</color>
 
-    <!-- Light only: the dyes carry meaning and must not be inverted. -->
+    <!-- Light only: the colours carry meaning and must not be inverted. -->
     <style name="Theme.SocialReset" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:windowBackground">@drawable/splash_window</item>
         <item name="android:colorBackground">@color/ground</item>
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/aqua</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="s">@drawable/ic_splash</item>
     </style>
 
     <style name="Theme.SocialReset.BlockOverlay">
-        <item name="android:windowBackground">@color/turmeric</item>
+        <item name="android:windowBackground">@color/block</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/block</item>
     </style>
 </resources>

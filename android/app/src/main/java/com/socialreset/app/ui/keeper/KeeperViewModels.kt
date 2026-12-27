@@ -41,6 +41,7 @@ class KeeperViewModel(private val keeper: KeeperRepository) : ViewModel() {
     fun setPersonality(personality: Personality) = change { it.copy(personality = personality) }
     fun setStrictness(strictness: Int) = change { it.copy(strictness = strictness.coerceIn(1, 5)) }
     fun rename(name: String) = change { it.copy(name = name) }
+    fun setCloud(allowed: Boolean) = change { it.copy(cloud = allowed) }
 
     fun deleteNote(id: Long) {
         viewModelScope.launch { keeper.deleteNote(id) }
@@ -119,23 +120,27 @@ data class TalkUiState(
     val profile: KeeperProfile = KeeperProfile(),
     val messages: List<ChatMessage> = emptyList(),
     val thinking: Boolean = false,
+    /** The AI is allowed but out of reach. Without it, being offline changes nothing. */
     val offline: Boolean = false,
+    /** Whether the AI may be used was never answered. */
+    val askCloud: Boolean = false,
     /** The last thing the user said may mean danger: offer the phone. */
     val offerHelp: Boolean = false,
 )
 
 class TalkViewModel(
     private val talk: TalkController,
-    profile: Flow<KeeperProfile>,
+    private val keeper: KeeperRepository,
     online: Flow<Boolean>,
     private val isCrisis: (String) -> Boolean = LocalKeeper()::isCrisis,
 ) : ViewModel() {
-    val state: StateFlow<TalkUiState> = combine(profile, talk.messages, talk.thinking, online) { keeper, messages, thinking, isOnline ->
+    val state: StateFlow<TalkUiState> = combine(keeper.profile, talk.messages, talk.thinking, online) { profile, messages, thinking, isOnline ->
         TalkUiState(
-            profile = keeper,
+            profile = profile,
             messages = messages,
             thinking = thinking,
-            offline = !isOnline,
+            offline = !isOnline && profile.cloud == true,
+            askCloud = profile.cloud == null,
             offerHelp = messages.lastOrNull { it.fromUser }?.let { isCrisis(it.text) } ?: false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TalkUiState())
@@ -145,4 +150,8 @@ class TalkViewModel(
     }
 
     fun clear() = talk.clear()
+
+    fun setCloud(allowed: Boolean) {
+        viewModelScope.launch { keeper.setCloud(allowed) }
+    }
 }

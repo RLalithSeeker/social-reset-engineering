@@ -41,8 +41,9 @@ class KeeperViewModelsTest {
         viewModel.setPersonality(Personality.BLUNT)
         viewModel.setStrictness(5)
         viewModel.rename("Ravi")
+        viewModel.setCloud(false)
         runCurrent()
-        assertEquals(KeeperProfile("Ravi", Personality.BLUNT, 5), keeper.profile.value)
+        assertEquals(KeeperProfile("Ravi", Personality.BLUNT, 5, cloud = false), keeper.profile.value)
     }
 
     @Test

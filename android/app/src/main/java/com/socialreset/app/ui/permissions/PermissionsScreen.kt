@@ -11,22 +11,40 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,24 +56,41 @@ import com.socialreset.app.R
 import com.socialreset.app.SocialResetApp
 import com.socialreset.app.enforcement.AccessibilityEnforcementService
 import com.socialreset.app.platform.PermissionChecker.Permission
+import com.socialreset.app.ui.crew.Keeper
+import com.socialreset.app.ui.crew.KeeperLook
+import com.socialreset.app.ui.crew.Mood
+import com.socialreset.app.ui.crew.TailMode
+import com.socialreset.app.ui.crew.rememberKeeperState
 import com.socialreset.app.ui.kit.Body
-import com.socialreset.app.ui.kit.Hairline
+import com.socialreset.app.ui.kit.Feel
 import com.socialreset.app.ui.kit.OnResume
 import com.socialreset.app.ui.kit.OutlineButton
 import com.socialreset.app.ui.kit.PageScreen
+import com.socialreset.app.ui.kit.PlainCard
 import com.socialreset.app.ui.kit.PrimaryButton
 import com.socialreset.app.ui.kit.QuietButton
 import com.socialreset.app.ui.kit.Small
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
+import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.containerViewModel
+import com.socialreset.app.ui.kit.rememberHaptics
 import com.socialreset.app.ui.theme.Dye
+import com.socialreset.app.ui.theme.Ease
+import com.socialreset.app.ui.theme.Field
+import com.socialreset.app.ui.theme.Hue
+import com.socialreset.app.ui.theme.Springs
 import com.socialreset.app.ui.theme.SrType
+import com.socialreset.app.ui.today.rememberOwnLook
 
 @Composable
 fun PermissionsRoute(onClose: () -> Unit) {
     val permissions = rememberPermissions()
-    PageScreen(title = stringResource(R.string.b_permissions), onBack = onClose) {
+    val look = rememberOwnLook()
+    PageScreen(
+        title = stringResource(R.string.b_permissions), onBack = onClose, field = Field.Day,
+        hero = { PermissionsKeeper(permissions.state, look) },
+    ) {
         Body(stringResource(R.string.b_permissions_text))
         Spacer(Modifier.height(12.dp))
         PermissionRows(permissions.state, permissions.allow, permissions.openAppInfo)
@@ -123,11 +158,29 @@ private fun Context.open(intent: Intent) {
     }
 }
 
+/** The big lock the small ones belong to. It closes when limits can really work, and says so with a hop. */
+@Composable
+internal fun ColumnScope.PermissionsKeeper(state: PermissionsUiState, look: KeeperLook) {
+    val keeper = rememberKeeperState()
+    val ready = state.rows.isNotEmpty() && state.missingRequired.isEmpty()
+    var was by rememberSaveable { mutableStateOf(ready) }
+    LaunchedEffect(ready) {
+        if (ready && !was) keeper.hop()
+        was = ready
+    }
+    Keeper(
+        look, Modifier.align(Alignment.CenterHorizontally).size(128.dp, 160.dp), mood = if (ready) Mood.Joy else Mood.Listen,
+        tail = TailMode.Lock(open = !ready), state = keeper,
+        description = stringResource(if (ready) R.string.b_permissions_shut else R.string.b_permissions_open),
+    )
+}
+
 @Composable
 internal fun PermissionRows(state: PermissionsUiState, onAllow: (Permission) -> Unit, onAppInfo: () -> Unit) {
-    state.rows.forEachIndexed { index, row ->
-        if (index > 0) Hairline()
-        PermissionRowView(row) { onAllow(row.permission) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        state.rows.forEachIndexed { index, row ->
+            PlainCard(Modifier.arrive(index), Dye.raised) { PermissionRowView(row) { onAllow(row.permission) } }
+        }
     }
     if (state.heldBack != null) {
         Spacer(Modifier.height(12.dp))
@@ -156,28 +209,59 @@ private fun PermissionRowView(row: PermissionRow, onAllow: () -> Unit) {
         else -> R.drawable.ic_notifications to R.string.b_permission_notifications_text
     }
     val title = stringResource(row.permission.title())
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(24.dp))
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-            Text(title, style = SrType.title)
-            Small(stringResource(text))
-        }
-        if (row.granted) {
-            Row(
-                Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = Dye.leaf)
-                Text(stringResource(R.string.b_permission_on), style = SrType.title, color = Dye.leaf)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
+        SmallLock(icon, row.granted)
+        Column(Modifier.weight(1f)) {
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(title, style = SrType.title, color = Dye.ink)
+                Small(stringResource(text))
+                if (row.granted) {
+                    Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = Dye.leaf)
+                        Text(stringResource(R.string.b_permission_on), style = SrType.title, color = Dye.leaf)
+                    }
+                }
             }
-        } else {
-            OutlineButton(stringResource(R.string.b_permission_allow), onAllow)
+            if (!row.granted) OutlineButton(stringResource(R.string.b_permission_allow), onAllow, Modifier.padding(top = 12.dp))
         }
+    }
+}
+
+/** A padlock with a banded shackle. Granted: the shackle turns in and drops into the body, with a click you can feel. */
+@Composable
+private fun SmallLock(icon: Int, shut: Boolean) {
+    val haptics = rememberHaptics()
+    var was by rememberSaveable { mutableStateOf(shut) }
+    LaunchedEffect(shut) {
+        if (shut && !was) haptics.play(Feel.Clack)
+        was = shut
+    }
+    val open by animateFloatAsState(if (shut) 0f else 1f, Springs.bouncy(), label = "shackle")
+    val body by animateColorAsState(if (shut) Dye.leaf else Dye.sunken, tween(220, easing = Ease.standard), label = "body")
+    Box(Modifier.size(52.dp, 68.dp), contentAlignment = Alignment.BottomCenter) {
+        Canvas(
+            Modifier.fillMaxSize().graphicsLayer {
+                transformOrigin = TransformOrigin(.76f, .5f)
+                translationY = -open * 5.dp.toPx()
+                rotationZ = open * 24f
+            },
+        ) {
+            val thick = 7.dp.toPx()
+            val left = size.width * .24f
+            val wide = size.width * .52f
+            val top = 10.dp.toPx()
+            fun shackle(color: Color, dash: PathEffect?) {
+                val line = Stroke(thick, pathEffect = dash)
+                drawArc(color, 180f, 180f, false, Offset(left, top), Size(wide, wide), style = line)
+                drawLine(color, Offset(left, top + wide / 2), Offset(left, top + wide), thick, pathEffect = dash)
+                drawLine(color, Offset(left + wide, top + wide / 2), Offset(left + wide, top + wide), thick, pathEffect = dash)
+            }
+            shackle(Hue.bandB, null)
+            shackle(Hue.bandA, PathEffect.dashPathEffect(floatArrayOf(thick * .8f, thick * .8f)))
+        }
+        Box(
+            Modifier.size(52.dp, 40.dp).background(body, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = if (shut) Dye.onStrong else Dye.ink) }
     }
 }
 

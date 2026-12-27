@@ -26,6 +26,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // After a recreation the intent is an old one that was already followed.
         if (savedInstanceState == null) arrival = arrivalFrom(intent)
+        // The splash picture has done its work.
+        window.setBackgroundDrawableResource(R.color.ground)
         val container = (application as SocialResetApp).container
         setContent {
             SocialResetTheme { AppShell(container, UiPrefs.of(this), arrival, onArrived = { arrival = null }) }

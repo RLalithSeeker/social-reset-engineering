@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,7 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.socialreset.app.R
 import com.socialreset.app.SocialResetApp
+import com.socialreset.app.keeper.Personality
 import com.socialreset.app.pairing.PairingInvite
+import com.socialreset.app.ui.crew.Keeper
+import com.socialreset.app.ui.crew.KeeperLook
+import com.socialreset.app.ui.crew.Mood
+import com.socialreset.app.ui.crew.Pose
+import com.socialreset.app.ui.crew.TailMode
+import com.socialreset.app.ui.crew.TailProgress
+import com.socialreset.app.ui.crew.look
+import com.socialreset.app.ui.crew.rememberKeeperState
 import com.socialreset.app.ui.kit.Body
 import com.socialreset.app.ui.kit.Headline
 import com.socialreset.app.ui.kit.PageScreen
@@ -44,11 +54,14 @@ import com.socialreset.app.ui.kit.Skeleton
 import com.socialreset.app.ui.kit.SrTextField
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
+import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.countdownText
 import com.socialreset.app.ui.kit.rememberNow
+import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.capScale
+import com.socialreset.app.ui.today.rememberOwnLook
 
 @Composable
 fun PairingRoute(mode: PairingMode, invite: PairingInvite?, onClose: () -> Unit) {
@@ -78,6 +91,7 @@ fun PairingRoute(mode: PairingMode, invite: PairingInvite?, onClose: () -> Unit)
             onDiffer = viewModel::theyDiffer,
             onClose = onClose,
         ),
+        look = rememberOwnLook(),
     )
 }
 
@@ -103,7 +117,7 @@ class PairingActions(
 )
 
 @Composable
-fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions) {
+fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions, look: KeeperLook = Personality.GENTLE.look) {
     val step = state.step
     PageScreen(
         title = stringResource(
@@ -114,11 +128,13 @@ fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions) {
             }
         ),
         onBack = actions.onClose,
+        field = Field.People,
     ) {
         if (state.problem != null) {
             Strip(StripKind.Problem, stringResource(state.problem.title()), text = stringResource(state.problem.text()))
             Spacer(Modifier.height(16.dp))
         }
+        PairKeeper(state, look)
         when (step) {
             PairingStep.Name -> NameStep(state, actions)
             PairingStep.Creating -> CodeCard { Skeleton(Modifier.fillMaxWidth().height(240.dp)) }
@@ -137,6 +153,46 @@ fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions) {
         Spacer(Modifier.height(16.dp))
     }
 }
+
+/** One Keeper through every step. It waves, sits on the code, reads what you type, and is the lock that has to close. */
+@Composable
+private fun ColumnScope.PairKeeper(state: PairingUiState, look: KeeperLook) {
+    val keeper = rememberKeeperState()
+    val step = state.step
+    val onCard = step is PairingStep.Show || step == PairingStep.Creating
+    LaunchedEffect(step, state.typed, state.name) {
+        when (step) {
+            PairingStep.Enter -> keeper.lookAt(state.typed.length % LINE / (LINE / 2f) - 1f, 1f)
+            PairingStep.Name -> keeper.lookAt(state.name.length % LINE / (LINE / 2f) - 1f, 1f)
+            is PairingStep.Show, is PairingStep.Check -> keeper.lookAt(0f, 1f)
+            else -> keeper.lookAhead()
+        }
+    }
+    LaunchedEffect(onCard) { if (onCard) keeper.land() }
+    Keeper(
+        look, Modifier.align(Alignment.CenterHorizontally).size(116.dp, 145.dp),
+        pose = when (step) {
+            PairingStep.Name, PairingStep.AskFirst -> Pose.Wave
+            else -> Pose.Sit
+        },
+        mood = when {
+            step == PairingStep.Different || state.problem != null -> Mood.Wary
+            state.busy || step is PairingStep.Check -> Mood.Listen
+            else -> Mood.Calm
+        },
+        tail = when (step) {
+            is PairingStep.Check -> TailMode.Lock(open = !state.busy)
+            PairingStep.Different -> TailMode.Lock(open = false)
+            else -> TailMode.Own
+        },
+        state = keeper,
+    )
+    // On the code it sits; everywhere else there is air under it.
+    if (!onCard) Spacer(Modifier.height(16.dp))
+}
+
+/** Letters on one line of a text field, more or less. */
+private const val LINE = 30
 
 @Composable
 private fun IndigoButton(text: Int, onClick: () -> Unit, enabled: Boolean = true, loading: Boolean = false) =
@@ -170,16 +226,19 @@ private fun CodeCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun ColumnScope.ShowStep(step: PairingStep.Show, busy: Boolean, now: Long, actions: PairingActions) {
+    CodeCard { QrCode(step.invite, stringResource(R.string.b_pair_qr)) }
+    Spacer(Modifier.height(12.dp))
+    PersonButton(stringResource(R.string.b_pair_share), { actions.onShare(step.invite) }, Modifier.fillMaxWidth(), icon = null)
+    Spacer(Modifier.height(16.dp))
     Body(stringResource(R.string.b_pair_show_text))
     Spacer(Modifier.height(16.dp))
-    CodeCard { QrCode(step.invite, stringResource(R.string.b_pair_qr)) }
-    Spacer(Modifier.height(16.dp))
+    TailProgress((step.expiresAt - now) / CODE_SECONDS, Modifier.fillMaxWidth())
+    Spacer(Modifier.height(8.dp))
     Body(
         stringResource(R.string.b_pair_works_for, countdownText(step.expiresAt - now)),
         Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
     )
-    QuietButton(stringResource(R.string.b_pair_share), { actions.onShare(step.invite) }, Modifier.fillMaxWidth())
     Spacer(Modifier.height(16.dp))
     Spacer(Modifier.weight(1f))
     IndigoButton(R.string.b_pair_scanned, actions.onTheyJoined, loading = busy)
@@ -232,7 +291,7 @@ private fun ColumnScope.CheckStep(step: PairingStep.Check, busy: Boolean, action
         Modifier.clearAndSetSemantics { contentDescription = spoken },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        step.words.forEach { word -> Text(word, style = SrType.display.capScale(1f)) }
+        step.words.forEachIndexed { index, word -> Text(word, Modifier.arrive(index * 3), style = SrType.display.capScale(1f)) }
     }
     Spacer(Modifier.weight(1f))
     SectionTitle(stringResource(R.string.b_pair_check_question, step.name))
@@ -253,6 +312,9 @@ private fun DifferentStep(actions: PairingActions) {
 }
 
 private const val MAX_CODE = 512
+
+/** How long the relay keeps a code. */
+private const val CODE_SECONDS = 600f
 
 internal fun PairingProblem.title(): Int = when (this) {
     PairingProblem.OFFLINE -> R.string.b_pair_offline

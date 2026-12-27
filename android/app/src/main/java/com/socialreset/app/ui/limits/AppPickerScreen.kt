@@ -1,6 +1,9 @@
 package com.socialreset.app.ui.limits
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,12 +13,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -23,6 +31,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.socialreset.app.R
 import com.socialreset.app.rules.AppRef
+import com.socialreset.app.ui.crew.Keeper
+import com.socialreset.app.ui.crew.KeeperLook
+import com.socialreset.app.ui.crew.Mood
+import com.socialreset.app.ui.crew.Pose
+import com.socialreset.app.ui.crew.rememberAppItem
+import com.socialreset.app.ui.kit.AppIcon
 import com.socialreset.app.ui.kit.AppPickRow
 import com.socialreset.app.ui.kit.Body
 import com.socialreset.app.ui.kit.Hairline
@@ -35,15 +49,18 @@ import com.socialreset.app.ui.kit.Small
 import com.socialreset.app.ui.kit.SrTextField
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
+import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.durationText
 import com.socialreset.app.ui.kit.rememberDelayed
+import com.socialreset.app.ui.kit.travels
+import com.socialreset.app.ui.today.rememberOwnLook
 
 @Composable
 fun AppPickerRoute(initial: List<AppRef>, onDone: (List<AppRef>) -> Unit, onBack: () -> Unit) {
     val viewModel = containerViewModel { container, saved -> AppPickerViewModel.create(container, saved, initial) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AppPickerScreen(state, viewModel::search, viewModel::toggle, viewModel::load, { onDone(state.selected) }, onBack)
+    AppPickerScreen(state, viewModel::search, viewModel::toggle, viewModel::load, { onDone(state.selected) }, onBack, rememberOwnLook())
 }
 
 @Composable
@@ -54,6 +71,7 @@ fun AppPickerScreen(
     onRetry: () -> Unit,
     onDone: () -> Unit,
     onBack: () -> Unit,
+    look: KeeperLook,
 ) {
     PageScreen(
         title = stringResource(R.string.b_picker_title),
@@ -61,6 +79,7 @@ fun AppPickerScreen(
         scroll = false,
         dock = {
             val count = state.selected.size
+            PickedTray(state.selected, look, onToggle)
             PrimaryButton(
                 if (count == 0) stringResource(R.string.b_picker_none) else pluralStringResource(R.plurals.b_picker_use, count, count),
                 onDone,
@@ -69,8 +88,33 @@ fun AppPickerScreen(
             )
         },
     ) {
-        AppPickList(state, onSearch, onToggle, onRetry, Modifier.weight(1f))
+        AppPickList(state, onSearch, onToggle, onRetry, Modifier.weight(1f), look = look)
     }
+}
+
+/** What was picked lands here, and the Keeper takes hold of the last one. Tap an icon to put it back. */
+@Composable
+private fun PickedTray(apps: List<AppRef>, look: KeeperLook, onRemove: (AppRef) -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom,
+) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(apps.size, scroll.maxValue) { scroll.animateScrollTo(scroll.maxValue) }
+    Row(Modifier.weight(1f).horizontalScroll(scroll), Arrangement.spacedBy(4.dp)) {
+        apps.forEach { app ->
+            key(app.packageName) {
+                val remove = stringResource(R.string.b_app_remove, app.label)
+                Box(
+                    Modifier.arrive().size(48.dp).clickable(role = Role.Button) { onRemove(app) }.semantics { contentDescription = remove },
+                    contentAlignment = Alignment.Center,
+                ) { AppIcon(app.packageName, app.label, Modifier.travels("app/${app.packageName}")) }
+            }
+        }
+    }
+    val last = apps.lastOrNull()
+    Keeper(
+        look, Modifier.size(64.dp, 80.dp), if (last == null) Pose.Sit else Pose.Hold, if (last == null) Mood.Listen else Mood.Joy,
+        item = last?.let { rememberAppItem(it.packageName, it.label) },
+    )
 }
 
 /** Search field and list; onboarding uses it too. */
@@ -82,6 +126,7 @@ internal fun AppPickList(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    look: KeeperLook = rememberOwnLook(),
 ) {
     val matches = state.matches
     val skeletons = rememberDelayed(state.loading)
@@ -116,6 +161,8 @@ internal fun AppPickList(
             }
             matches.isEmpty() -> item(key = "none") {
                 Column(Modifier.padding(top = 16.dp)) {
+                    Keeper(look, Modifier.size(112.dp, 140.dp), mood = Mood.Listen)
+                    Spacer(Modifier.height(16.dp))
                     Body(
                         if (state.query.isBlank()) stringResource(R.string.b_picker_empty)
                         else stringResource(R.string.b_picker_no_match, state.query.trim())

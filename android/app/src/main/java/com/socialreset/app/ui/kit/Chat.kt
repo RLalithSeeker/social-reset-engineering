@@ -1,7 +1,7 @@
 package com.socialreset.app.ui.kit
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,116 +22,74 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.socialreset.app.R
 import com.socialreset.app.keeper.ChatMessage
 import com.socialreset.app.keeper.Personality
+import com.socialreset.app.ui.crew.KeeperThumb
+import com.socialreset.app.ui.crew.TailSpinner
+import com.socialreset.app.ui.crew.look
 import com.socialreset.app.ui.theme.Dye
-import com.socialreset.app.ui.theme.Ease
+import com.socialreset.app.ui.theme.Springs
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.reducedMotion
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-@DrawableRes
-private fun Personality.line(): Int = when (this) {
-    Personality.GENTLE -> R.drawable.ic_keeper_gentle
-    Personality.BLUNT -> R.drawable.ic_keeper_blunt
-    Personality.PLAYFUL -> R.drawable.ic_keeper_playful
-    Personality.WITTY -> R.drawable.ic_keeper_witty
-    Personality.ENCOURAGING -> R.drawable.ic_keeper_encouraging
-    Personality.REFLECTIVE -> R.drawable.ic_keeper_reflective
-    Personality.SKEPTICAL -> R.drawable.ic_keeper_skeptical
-    Personality.CONCISE -> R.drawable.ic_keeper_concise
-}
-
-/** The Keeper is one line, no face. While it thinks the line shifts between three heights. */
+/** The Keeper in passing, next to words. */
 @Composable
-fun KeeperLine(
-    personality: Personality,
-    modifier: Modifier = Modifier,
-    color: Color = Dye.turmericDeep,
-    thinking: Boolean = false,
-) {
-    var shift by remember { mutableFloatStateOf(0f) }
-    val still = reducedMotion()
-    val owner = LocalLifecycleOwner.current
-    LaunchedEffect(thinking) {
-        shift = 0f
-        if (!thinking || still) return@LaunchedEffect
-        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) for (step in listOf(0f, -3f, 3f)) {
-                shift = step
-                delay(300)
-            }
-        }
-    }
-    Icon(painterResource(personality.line()), null, modifier.aspectRatio(2f).offset(y = shift.dp), tint = color)
+fun KeeperPortrait(personality: Personality, modifier: Modifier = Modifier) {
+    val look = personality.look
+    KeeperThumb(
+        look,
+        modifier.size(56.dp).clip(RoundedCornerShape(20.dp)).background(Brush.verticalGradient(listOf(look.fieldLit, look.field))).padding(top = 3.dp),
+    )
 }
 
 @Composable
-fun KeeperPortrait(personality: Personality, modifier: Modifier = Modifier) = Box(
-    modifier.size(72.dp, 44.dp).background(Dye.turmericTint, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center,
-) { KeeperLine(personality, Modifier.width(56.dp)) }
-
-/** Fades in and rises 8dp, once. */
-@Composable
-private fun Modifier.arriving(): Modifier {
-    val still = reducedMotion()
-    var done by rememberSaveable { mutableStateOf(still) }
-    val progress = remember { Animatable(if (done) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!done) {
-            done = true
-            progress.animateTo(1f, tween(220, easing = Ease.decelerate))
-        }
-    }
-    return graphicsLayer {
-        alpha = progress.value
-        translationY = (1 - progress.value) * 8.dp.toPx()
-    }
-}
-
-@Composable
-fun KeeperBubble(text: String, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(end = 48.dp).arriving()) {
+fun KeeperBubble(text: String, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().padding(end = 48.dp).arrive()) {
     Text(
         text,
-        Modifier.background(Dye.turmericTint, RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)).padding(horizontal = 16.dp, vertical = 11.dp),
-        style = SrType.body,
+        Modifier.background(Dye.turmericTint, RoundedCornerShape(24.dp, 24.dp, 24.dp, 7.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
+        color = Dye.ink, style = SrType.body,
     )
 }
 
 @Composable
 fun UserBubble(text: String, modifier: Modifier = Modifier) =
-    Box(modifier.fillMaxWidth().padding(start = 48.dp).arriving(), contentAlignment = Alignment.CenterEnd) {
+    Box(modifier.fillMaxWidth().padding(start = 48.dp).arrive(), contentAlignment = Alignment.CenterEnd) {
         Text(
             text,
-            Modifier.background(Dye.madder, RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)).padding(horizontal = 16.dp, vertical = 11.dp),
+            Modifier.background(Dye.madder, RoundedCornerShape(24.dp, 24.dp, 7.dp, 24.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
             color = Dye.onStrong, style = SrType.body,
         )
     }
@@ -142,10 +98,68 @@ fun UserBubble(text: String, modifier: Modifier = Modifier) =
 fun ThinkingBubble(personality: Personality, keeperName: String, modifier: Modifier = Modifier) {
     val words = stringResource(R.string.a_thinking, keeperName)
     if (reducedMotion()) return KeeperBubble(words, modifier)
-    Box(
-        modifier.background(Dye.turmericTint, RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)).padding(horizontal = 14.dp, vertical = 10.dp)
+    Row(
+        modifier.arrive().background(Dye.turmericTint, RoundedCornerShape(24.dp, 24.dp, 24.dp, 7.dp)).padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)
             .semantics { contentDescription = words },
-    ) { KeeperLine(personality, Modifier.width(44.dp), thinking = true) }
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    ) {
+        KeeperThumb(personality.look, Modifier.size(38.dp, 46.dp))
+        TailSpinner(Modifier.size(30.dp))
+    }
+}
+
+/**
+ * The Keeper says something. The bubble grows out of its mouth, at [tailAt] of the width, and the words arrive one by one.
+ * Put it above the Keeper.
+ */
+@Composable
+fun SpeechBubble(text: String, modifier: Modifier = Modifier, tailAt: Float = .5f) {
+    val calm = reducedMotion()
+    val grown = remember(text) { Animatable(if (calm) 1f else 0f) }
+    val shown = remember(text) { Animatable(if (calm) 1f else 0f) }
+    LaunchedEffect(text) {
+        if (calm) return@LaunchedEffect
+        launch { grown.animateTo(1f, Springs.bouncy()) }
+        shown.animateTo(1f, tween((text.count { it == ' ' } + 3) * 55, delayMillis = 60, easing = LinearEasing))
+    }
+    val words = remember(text) { Regex("\\S+\\s*").findAll(text).map { it.range }.toList() }
+    val ink = Dye.ink
+    val styled by remember(text) {
+        derivedStateOf {
+            val at = shown.value * (words.size + 2)
+            buildAnnotatedString {
+                append(text)
+                words.forEachIndexed { i, range ->
+                    val alpha = ((at - i) / 2f).coerceIn(0f, 1f)
+                    if (alpha < 1f) addStyle(SpanStyle(color = ink.copy(alpha = alpha)), range.first, range.last + 1)
+                }
+            }
+        }
+    }
+    Text(
+        styled,
+        modifier.graphicsLayer {
+            val v = grown.value
+            transformOrigin = TransformOrigin(tailAt, 1f)
+            scaleX = .6f + .4f * v
+            scaleY = .4f + .6f * v
+            alpha = (v * 3).coerceIn(0f, 1f)
+        }.drawBehind {
+            val r = 26.dp.toPx()
+            val tip = 13.dp.toPx()
+            val body = size.height - tip
+            val x = (size.width * tailAt).coerceIn(r + tip, (size.width - r - tip).coerceAtLeast(r + tip))
+            drawRoundRect(Dye.raised, size = Size(size.width, body), cornerRadius = CornerRadius(r))
+            val beak = Path().apply {
+                moveTo(x - tip, body - 1)
+                quadraticTo(x - tip * .2f, body + tip * .3f, x, size.height)
+                quadraticTo(x + tip * .2f, body + tip * .3f, x + tip, body - 1)
+                close()
+            }
+            drawPath(beak, Dye.raised)
+        }.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 27.dp),
+        color = ink, style = SrType.headlineSmall.copy(lineBreak = LineBreak.Paragraph),
+    )
 }
 
 /** The conversation. Goes to its end whenever [itemCount] changes or the keyboard takes room. */
@@ -178,10 +192,10 @@ fun ChatInput(placeholder: String, onSend: (String) -> Unit, modifier: Modifier 
                 interactionSource = source,
                 cursorBrush = SolidColor(Dye.madder),
                 decorationBox = { input ->
-                    val shape = RoundedCornerShape(28.dp)
+                    val shape = RoundedCornerShape(24.dp)
                     Box(
                         Modifier.fillMaxWidth().background(Dye.raised, shape)
-                            .border(if (focused) 2.dp else 1.5.dp, if (focused) Dye.madder else Dye.outline, shape)
+                            .border(if (focused) 2.dp else 1.5.dp, if (focused) Dye.indigo else Dye.outline, shape)
                             .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 14.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {

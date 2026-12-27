@@ -67,8 +67,9 @@ class TalkController(
 
     private suspend fun answer(message: String) {
         val mine = generation
-        append(ChatMessage(true, message))
         val profile = keeper.profile.first()
+        val shareable = profile.cloud == true
+        append(ChatMessage(true, message, shareable))
         val reply = remote.reply(
             KeeperPrompt(
                 talk = true,
@@ -82,7 +83,7 @@ class TalkController(
             )
         )
         if (mine != generation) return
-        append(ChatMessage(false, reply?.reply ?: local.talkReply(message, profile.personality)))
+        append(ChatMessage(false, reply?.reply ?: local.talkReply(message, profile.personality), shareable))
     }
 
     private suspend fun append(message: ChatMessage) {

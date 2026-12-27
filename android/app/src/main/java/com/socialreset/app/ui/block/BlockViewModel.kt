@@ -26,6 +26,7 @@ import com.socialreset.app.rules.Decision
 import com.socialreset.app.social.ResetCoordinator
 import com.socialreset.app.social.ResetSession
 import com.socialreset.app.social.ResetState
+import com.socialreset.app.ui.keeper.setCloud
 import com.socialreset.app.ui.shell.UiPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -225,6 +226,11 @@ class BlockViewModel(
     fun takeOffer() = once { checkIn.acceptOffer() }
 
     fun answerMemory(accept: Boolean) = once { checkIn.acceptMemory(accept) }
+
+    /** Outlives the screen: an answer about privacy must not get lost. */
+    fun setCloud(allowed: Boolean) {
+        appScope.launch { keeper.setCloud(allowed) }
+    }
 
     fun startEmergency(minutes: Int) = once { passes.startEmergency(minutes) }
 

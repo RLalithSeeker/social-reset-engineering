@@ -23,7 +23,7 @@ import kotlinx.serialization.json.Json
 enum class RuleKind { LIMIT, SCHEDULE }
 
 /** In the order the fields have on the screen. */
-enum class DraftProblem { EMPTY_WINDOW, NO_APPS, NO_DAYS }
+enum class DraftProblem { NO_APPS, EMPTY_WINDOW, NO_DAYS }
 
 /** What the user typed so far. May be invalid, which a [Rule] can never be. */
 @Serializable

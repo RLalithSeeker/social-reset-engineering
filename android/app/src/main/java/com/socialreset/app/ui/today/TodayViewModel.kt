@@ -17,7 +17,6 @@ import com.socialreset.app.rules.RuleRepository
 import com.socialreset.app.rules.Schedule
 import com.socialreset.app.rules.ScheduleMatcher
 import com.socialreset.app.ui.shell.UiPrefs
-import com.socialreset.app.ui.thread.BandDay
 import com.socialreset.app.usage.UsageRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher

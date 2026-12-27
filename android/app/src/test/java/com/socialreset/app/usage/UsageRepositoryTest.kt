@@ -42,6 +42,27 @@ class UsageRepositoryTest {
     }
 
     @Test
+    fun `saved time still counts when Android lost its events in a crash`() = runTest {
+        at("2026-09-07T10:00:00", RESUMED); at("2026-09-07T10:05:00", PAUSED)
+        repository.save()
+        events.clear()
+        assertEquals(mapOf("a" to 300L), repository.todaySeconds())
+    }
+
+    @Test
+    fun `knows which app is in front`() = runTest {
+        assertEquals(null, repository.foreground())
+        at("2026-09-07T11:00:00", RESUMED, pkg = "launcher"); at("2026-09-07T11:30:00", PAUSED, pkg = "launcher")
+        at("2026-09-07T11:30:00", RESUMED)
+        assertEquals("a", repository.foreground())
+        access = false
+        assertEquals(null, repository.foreground())
+        access = true
+        at("2026-09-07T11:59:00", SCREEN_OFF, pkg = "android", activity = "")
+        assertEquals(null, repository.foreground())
+    }
+
+    @Test
     fun `moving between activities of one app neither splits nor doubles`() = runTest {
         at("2026-09-07T10:00:00", RESUMED, activity = "One")
         at("2026-09-07T10:01:00", RESUMED, activity = "Two")

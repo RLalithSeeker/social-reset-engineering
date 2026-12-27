@@ -153,7 +153,7 @@ class CheckInController(
         val profile = keeper.profile.first()
         val used = keeperPassesToday()
         if (talk.userTurns == 0) journal.add(JournalEntity(kind = JournalEntity.CHECK_IN, packageName = pkg, at = now()))
-        talk = talk.copy(messages = talk.messages + ChatMessage(true, message), userTurns = talk.userTurns + 1)
+        talk = talk.copy(messages = talk.messages + ChatMessage(true, message, profile.cloud == true), userTurns = talk.userTurns + 1)
         save(pkg)
         show(before) { it.copy(messages = talk.messages, thinking = true, holdUntil = null, rememberSuggestion = null) }
 
@@ -215,14 +215,14 @@ class CheckInController(
             is Verdict.Hold -> hold(before, verdict.seconds, words)
             is Verdict.Pass -> {
                 talk = talk.copy(
-                    messages = talk.messages + ChatMessage(false, words),
+                    messages = talk.messages + ChatMessage(false, words, profile.cloud == true),
                     offer = verdict.minutes,
                     ceiling = talk.ceiling ?: KeeperPolicy.ceiling(request),
                 )
                 save(pkg)
             }
             Verdict.Ask -> {
-                talk = talk.copy(messages = talk.messages + ChatMessage(false, words), asked = true)
+                talk = talk.copy(messages = talk.messages + ChatMessage(false, words, profile.cloud == true), asked = true)
                 save(pkg)
             }
         }
@@ -230,7 +230,7 @@ class CheckInController(
             it.copy(
                 messages = talk.messages,
                 offer = talk.offer,
-                offline = reply == null,
+                offline = reply == null && profile.cloud == true,
                 rememberSuggestion = reply?.remember?.trim()?.take(MemoryNote.MAX_TEXT)?.ifEmpty { null },
             )
         }

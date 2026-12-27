@@ -62,29 +62,27 @@ class PairingCoordinator(
         val session = auth.call { apiClient.createPairingSession(it, creatorEphemeralPublicKey = ephemeral.publicKeyB64) }
         return CreatedPairing(
             sessionId = session.sessionId,
-            code = session.code,
+            code = PairingInvite.create(session.sessionId, session.code).code,
             expiresAtEpochSeconds = session.expiresAtEpochSeconds,
         )
     }
 
     /** The peer still has to be confirmed by comparing fingerprints. */
-    suspend fun joinPairing(invite: PairingInvite): PendingPeer = joinPairing(invite.sessionId, invite.code)
-
-    suspend fun joinPairing(sessionId: String, code: String): PendingPeer {
+    suspend fun joinPairing(invite: PairingInvite): PendingPeer {
         val ephemeral = keyAgreement.newEphemeral()
         val response = auth.call { token ->
             apiClient.joinPairingSession(
                 bearerToken = token,
-                pairingSessionId = sessionId.trim(),
-                code = code.trim(),
+                pairingSessionId = invite.sessionId,
+                code = invite.relayCode,
                 deviceId = identity.deviceId,
                 signingPublicKey = identity.publicKey(),
                 ephemeralPublicKey = ephemeral.publicKeyB64,
             )
         }
         return buildPendingPeer(
-            sessionId = response.sessionId,
-            code = code.trim(),
+            sessionId = invite.sessionId,
+            code = invite.code,
             ephemeral = ephemeral,
             response = response,
         ).also { pendingPeer = it }

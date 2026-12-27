@@ -3,7 +3,6 @@ package com.socialreset.app.ui.block
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -12,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import com.socialreset.app.keeper.ChatMessage
 import com.socialreset.app.keeper.CheckInState
+import com.socialreset.app.keeper.KeeperProfile
 import com.socialreset.app.passes.Pass
 import com.socialreset.app.passes.PassSource
 import com.socialreset.app.rules.BlockCause
@@ -38,6 +38,8 @@ class BlockScreenTest {
     private val closed = BlockUi(CHAT, NOW, Door.Closed(cause, null), passesLeft = 3)
     private val meera = Person("1", "Meera")
 
+    private val cloud = mutableListOf<Boolean>()
+
     private fun show(ui: BlockUi) = compose.setContent {
         SocialResetTheme {
             BlockScreen(
@@ -47,7 +49,9 @@ class BlockScreenTest {
                     onCheckIn = { calls += "chat" }, onTakeOffer = { calls += "take" }, onAsk = { calls += "ask ${it.name}" },
                     onEmergency = { calls += "emergency" }, onCloseEmergency = { calls += "close emergency" },
                     onChangedMind = { calls += "changed mind" }, onCancelRequest = { calls += "cancel $it" },
+                    onSend = { calls += "send $it" },
                 ),
+                onCloud = { cloud += it },
             )
         }
     }
@@ -79,11 +83,26 @@ class BlockScreenTest {
     }
 
     @Test
-    fun `back in the chat goes home, and so does its close button`() {
+    fun `back in the chat goes home, and so does leaving it`() {
         show(closed.copy(page = BlockPage.Chat, chat = chat()))
         back()
-        compose.onNodeWithContentDescription("Close and go home").performClick()
+        tap("Leave it")
         expect("home", "home")
+    }
+
+    @Test
+    fun `the AI question does not block a message, and takes a no`() {
+        show(closed.copy(page = BlockPage.Chat, chat = chat()))
+        tap("Bored")
+        tap("Phone only")
+        expect("send Bored")
+        assertEquals(listOf(false), cloud)
+    }
+
+    @Test
+    fun `an answered AI question is not asked again`() {
+        show(closed.copy(page = BlockPage.Chat, chat = chat(), keeper = KeeperProfile(cloud = false)))
+        compose.onNodeWithText("Use the AI").assertDoesNotExist()
     }
 
     @Test
@@ -141,10 +160,10 @@ class BlockScreenTest {
     fun `a hold counts down, takes no messages and leads home or to a person`() {
         val chat = chat(listOf(ChatMessage(true, "bored"), ChatMessage(false, "Wait.")), holdUntil = NOW + 190)
         show(closed.copy(page = BlockPage.Chat, chat = chat, people = listOf(meera)))
-        compose.onNodeWithText("3:10", useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("You can check in again in 3:10.", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Reply to Keeper").assertDoesNotExist()
-        compose.onNodeWithText("Ask Meera").performClick()
-        compose.onNodeWithText("Back to home").performClick()
+        tap("Ask Meera")
+        tap("Leave it")
         expect("ask Meera", "home")
     }
 
@@ -152,7 +171,8 @@ class BlockScreenTest {
     fun `during a hold the door offers no check-in`() {
         show(closed.copy(door = Door.Closed(cause, NOW + 190)))
         compose.onNodeWithText("Chat is on hold.").assertIsDisplayed()
-        compose.onNodeWithText("Check in at", substring = true).performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Check in with Keeper").assertDoesNotExist()
+        compose.onNodeWithText("You can check in again at", substring = true).assertExists()
     }
 
     @Test

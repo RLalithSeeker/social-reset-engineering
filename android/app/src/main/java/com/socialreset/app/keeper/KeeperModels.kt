@@ -15,6 +15,8 @@ data class KeeperProfile(
     val strictness: Int = 3,
     val instructions: String = "",
     val goals: String = "",
+    /** Whether the AI service may read what is typed to the Keeper. Null: not asked yet, which counts as no. */
+    val cloud: Boolean? = null,
 ) {
     /** Inside every limit the server and the policy table rely on. */
     fun normalized() = copy(
@@ -46,7 +48,12 @@ sealed interface Verdict {
 }
 
 @Serializable
-data class ChatMessage(val fromUser: Boolean, val text: String) {
+data class ChatMessage(
+    val fromUser: Boolean,
+    val text: String,
+    /** Written while the user allowed the AI. Anything else never leaves the phone, also after a later yes. */
+    val shareable: Boolean = false,
+) {
     companion object {
         const val MAX_TEXT = 500
     }

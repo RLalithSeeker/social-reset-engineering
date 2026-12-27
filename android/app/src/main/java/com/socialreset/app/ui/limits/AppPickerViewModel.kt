@@ -105,20 +105,20 @@ class AppPickerViewModel(
             installedApps = {
                 withContext(Dispatchers.IO) { container.packageCatalog.launchableApps().map { AppRef(it.packageName, it.label) } }
             },
-            averages = {
-                try {
-                    val today = LocalDate.now()
-                    averageSeconds(container.insightsRepository.days(today.minusDays(7), today.minusDays(1)))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // The list is still useful in alphabetical order.
-                    Log.w("Could not read last week", e)
-                    emptyMap()
-                }
-            },
+            averages = { container.lastWeekAverages() },
         )
     }
+}
+
+/** Empty when the reading fails: the screens are still useful without it. */
+internal suspend fun AppContainer.lastWeekAverages(): Map<String, Long> = try {
+    val today = LocalDate.now()
+    averageSeconds(insightsRepository.days(today.minusDays(7), today.minusDays(1)))
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Log.w("Could not read last week", e)
+    emptyMap()
 }
 
 /** Per app and day, over the days that have a reading. Apps under a minute are left out. */

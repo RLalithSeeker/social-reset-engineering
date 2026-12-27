@@ -53,6 +53,16 @@ class RuleEditorViewModelTest {
     }
 
     @Test
+    fun `the usual time counts what the limit counts`() {
+        val averages = mapOf(CHAT.packageName to 1200L, VIDEO.packageName to 2100L)
+        val both = RuleDraft(apps = listOf(CHAT, VIDEO))
+        assertEquals(20, usualMinutes(RuleDraft(apps = listOf(CHAT)), averages))
+        assertEquals(55, usualMinutes(both, averages))
+        assertNull("each app has its own number", usualMinutes(both.copy(shared = false), averages))
+        assertNull("no reading is not zero", usualMinutes(both, emptyMap()))
+    }
+
+    @Test
     fun `a schedule needs two different times`() = runTest {
         val editor = editor(RuleKind.SCHEDULE)
         editor.edit { copy(apps = listOf(CHAT), startMinute = 420, endMinute = 420) }
