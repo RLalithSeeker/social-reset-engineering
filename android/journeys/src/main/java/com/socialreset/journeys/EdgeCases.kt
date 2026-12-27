@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.socialreset.journeys.Phone.count
 import com.socialreset.journeys.Phone.device
 import com.socialreset.journeys.Phone.find
+import com.socialreset.journeys.Phone.hideKeyboard
 import com.socialreset.journeys.Phone.front
 import com.socialreset.journeys.Phone.launch
 import com.socialreset.journeys.Phone.nameOf
@@ -49,7 +50,7 @@ class EdgeCases {
         tap(word(if (find(word("b_limits_empty_title"), 1.0) != null) "b_limits_first" else "b_limits_add"))
         apps.forEach {
             type(nameOf(it).lowercase())
-            device.pressBack()
+            hideKeyboard()
             tap(nameOf(it))
         }
         tap(count("b_picker_use", apps.size, apps.size))
@@ -203,7 +204,7 @@ class EdgeCases {
         openLink("socialreset://pair?sid=07a85db7-3db7-4c96-9cd5-d58ef8369a6e&code=ABCD2345.AAAAAAAAAAAAAAAAAAAAAA")
         if (find(word("b_pair_name_save"), 3.0) != null) {
             type("Sam")
-            device.pressBack()
+            hideKeyboard()
             tap(word("b_pair_name_save"))
         }
         find(word("b_pair_ask_yes"), 2.0)?.click()
@@ -262,7 +263,7 @@ class EdgeCases {
         tab("a_limits")
         tap(word("b_limits_add"))
         type(nameOf(THREE).lowercase())
-        device.pressBack()
+        hideKeyboard()
         tap(nameOf(THREE))
         tap(count("b_picker_use", 1, 1))
         see(word("b_kind_limit"))

@@ -101,6 +101,11 @@ object Phone {
         throw AssertionError("The text field does not take \"$text\"")
     }
 
+    /** Back closes the keyboard, but leaves the screen when no keyboard is open, as on an emulator. */
+    fun hideKeyboard() {
+        if ("mInputShown=true" in device.executeShellCommand("dumpsys input_method")) device.pressBack()
+    }
+
     fun openOurs(fresh: Boolean = false) {
         val intent = context.packageManager.getLaunchIntentForPackage(APP)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (fresh) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)

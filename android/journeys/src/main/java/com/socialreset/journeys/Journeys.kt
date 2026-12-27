@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.socialreset.journeys.Phone.count
 import com.socialreset.journeys.Phone.device
 import com.socialreset.journeys.Phone.find
+import com.socialreset.journeys.Phone.hideKeyboard
 import com.socialreset.journeys.Phone.front
 import com.socialreset.journeys.Phone.openOurs
 import com.socialreset.journeys.Phone.openTarget
@@ -59,7 +60,7 @@ class Journeys {
             tap(word("b_onboarding_start"))
             see(word("b_onboarding_apps"))
             type(targetName.lowercase())
-            device.pressBack()
+            hideKeyboard()
             tap(targetName)
             tap(count("b_onboarding_next", 1, 1))
             tap(word("b_onboarding_set"))
@@ -74,7 +75,7 @@ class Journeys {
         if (find(targetName, 3.0) == null) {
             tap(word(if (find(word("b_limits_empty_title"), 1.0) != null) "b_limits_first" else "b_limits_add"))
             type(targetName.lowercase())
-            device.pressBack()
+            hideKeyboard()
             tap(targetName)
             tap(count("b_picker_use", 1, 1))
             tap(word("b_limit"))
@@ -155,7 +156,7 @@ class Journeys {
         Phone.openLink(invite!!)
         if (find(word("b_pair_name_save"), 3.0) != null) {
             type("Sam")
-            device.pressBack()
+            hideKeyboard()
             tap(word("b_pair_name_save"))
         }
         tap(word("b_pair_ask_yes"))
