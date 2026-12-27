@@ -148,6 +148,8 @@ object Phone {
 
     /** From the running session: the button has to be held. */
     fun endFocus() {
+        // The window may still be opening.
+        SystemClock.sleep(1_000)
         tap(word("a_end_early"))
         see(word("a_end_now_question"))
         val button = device.findObjects(By.text(word("a_end_early"))).maxBy { it.visibleBounds.centerY() }.visibleBounds

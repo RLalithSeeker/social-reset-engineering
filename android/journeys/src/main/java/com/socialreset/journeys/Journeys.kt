@@ -61,6 +61,8 @@ class Journeys {
             see(word("b_onboarding_apps"))
             type(targetName.lowercase())
             hideKeyboard()
+            // The names of all apps are read from disk. Right after a start of the emulator that can take half a minute.
+            see(targetName, 60.0)
             tap(targetName)
             tap(count("b_onboarding_next", 1, 1))
             tap(word("b_onboarding_set"))
@@ -178,6 +180,8 @@ class Journeys {
     fun j08_friendSaysYesAndItClosesAgain() {
         askFriend()
         see(count("a_vouched", 1, FRIEND, 1), 30.0)
+        // Until the key is used up and the lock is open.
+        SystemClock.sleep(3_000)
         picture("j08_vouched")
         tap(word("a_open_app", targetName))
         assertTrue("A yes did not open the app", waitFront(target, 8))
