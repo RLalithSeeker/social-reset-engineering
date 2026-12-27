@@ -125,6 +125,8 @@ object Phone {
         // An app that is just being closed can slide over ours once more.
         if (find(word(name), 5.0) == null) openOurs(fresh = true)
         tap(word(name))
+        // Two pages can show the same words while one slides out.
+        SystemClock.sleep(1_000)
     }
 
     fun openLink(link: String) = context.startActivity(
