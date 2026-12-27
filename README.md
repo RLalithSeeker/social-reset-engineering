@@ -66,7 +66,7 @@ notice when a limited app opens). It reads the name of the app in front, not wha
 | `android/` | The app: Kotlin, Jetpack Compose, Room |
 | `backend/` | The relay: FastAPI, SQLite ([its README](backend/README.md)) |
 | `training/` | The sorter that reads reasons on the phone, and its test sentences |
-| `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [state of the work](docs/STATUS.md), [traps](docs/04_TRAPS.md), [going public](docs/GOING_PUBLIC.md) |
+| `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [state of the work](docs/STATUS.md), [traps](docs/04_TRAPS.md), [small group test](docs/SMALL_GROUP_TEST.md), [going public](docs/GOING_PUBLIC.md) |
 
 ## Known limits
 
