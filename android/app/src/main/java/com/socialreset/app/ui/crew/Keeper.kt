@@ -247,7 +247,7 @@ fun Keeper(
 ) = Keeper(personality.look, modifier, pose, mood, tail, item, state, alive, onPoke, description)
 
 /** Air around a baked portrait, in units: raised paws and tail tips reach over the stage. */
-private const val AIR = 30f
+private const val AIR = 64f
 
 private object Portraits {
     private val cache = LruCache<Pair<KeeperLook, Boolean>, Bitmap>(16)

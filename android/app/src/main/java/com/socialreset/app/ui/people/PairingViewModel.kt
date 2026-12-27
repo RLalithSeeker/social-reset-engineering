@@ -61,7 +61,7 @@ sealed interface PairingStep {
     data class Check(val name: String, val words: List<String>) : PairingStep
     data object Different : PairingStep
     data object NoCode : PairingStep
-    data class Paired(val name: String) : PairingStep
+    data class Paired(val name: String, val deviceId: String) : PairingStep
 }
 
 data class PairingUiState(
@@ -90,9 +90,13 @@ class PairingViewModel(
 
     private var created: PairingCoordinator.CreatedPairing? = null
     private var expiry: Job? = null
+    private var lastScanned: String? = null
 
     init {
-        if (pairing.isRegistered) begin()
+        val name = saved.get<String>(PAIRED_NAME)
+        val device = saved.get<String>(PAIRED_DEVICE)
+        if (name != null && device != null) go(PairingStep.Paired(name, device))
+        else if (pairing.isRegistered) begin()
     }
 
     fun setName(name: String) {
@@ -144,11 +148,31 @@ class PairingViewModel(
         if (parsed == null) _state.update { it.copy(problem = PairingProblem.NOT_A_CODE) } else join(parsed)
     }
 
+    /** The camera sees the same code many times a second; each one counts once. */
+    fun scanned(text: String) {
+        if (_state.value.step != PairingStep.Enter || _state.value.busy || text == lastScanned) return
+        lastScanned = text
+        val parsed = PairingInvite.parse(text)
+        if (parsed == null) {
+            _state.update { it.copy(problem = PairingProblem.NOT_A_CODE) }
+        } else {
+            // In the field too, so "Use this code" can try again after a failure.
+            setTyped(text)
+            join(parsed)
+        }
+    }
+
     fun acceptInvite() {
         if (invite != null) join(invite)
     }
 
-    fun theyMatch() = attempt(PairingAction.CONFIRM) { go(PairingStep.Paired(pairing.confirmPendingPeer().displayName)) }
+    fun theyMatch() = attempt(PairingAction.CONFIRM) { 
+        val peer = pairing.confirmPendingPeer()
+        // The code is used up: a screen that comes back must not start over.
+        saved[PAIRED_NAME] = peer.displayName
+        saved[PAIRED_DEVICE] = peer.deviceId
+        go(PairingStep.Paired(peer.displayName, peer.deviceId))
+    }
 
     fun theyDiffer() {
         if (_state.value.busy) return
@@ -215,5 +239,7 @@ class PairingViewModel(
     private companion object {
         const val NAME = "name"
         const val TYPED = "typed"
+        const val PAIRED_NAME = "pairedName"
+        const val PAIRED_DEVICE = "pairedDevice"
     }
 }

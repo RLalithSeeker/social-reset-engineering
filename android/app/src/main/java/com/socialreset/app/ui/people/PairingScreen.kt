@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +43,7 @@ import com.socialreset.app.ui.crew.Pose
 import com.socialreset.app.ui.crew.TailMode
 import com.socialreset.app.ui.crew.TailProgress
 import com.socialreset.app.ui.crew.look
+import com.socialreset.app.ui.crew.peerLook
 import com.socialreset.app.ui.crew.rememberKeeperState
 import com.socialreset.app.ui.kit.Body
 import com.socialreset.app.ui.kit.Headline
@@ -57,14 +59,16 @@ import com.socialreset.app.ui.kit.StripKind
 import com.socialreset.app.ui.kit.arrive
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.countdownText
+import com.socialreset.app.ui.kit.rememberHaptics
 import com.socialreset.app.ui.kit.rememberNow
 import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.SrType
 import com.socialreset.app.ui.theme.capScale
 import com.socialreset.app.ui.today.rememberOwnLook
+import kotlinx.coroutines.delay
 
 @Composable
-fun PairingRoute(mode: PairingMode, invite: PairingInvite?, onClose: () -> Unit) {
+fun PairingRoute(mode: PairingMode, invite: PairingInvite?, onClose: () -> Unit, onPaired: () -> Unit) {
     val context = LocalContext.current
     val timeSource = (context.applicationContext as SocialResetApp).container.timeSource
     // A second link must not find the state of the first.
@@ -73,7 +77,8 @@ fun PairingRoute(mode: PairingMode, invite: PairingInvite?, onClose: () -> Unit)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val now by rememberNow(timeSource)
-    LaunchedEffect(state.step) { if (state.step is PairingStep.Paired) onClose() }
+    val haptics = rememberHaptics()
+    LaunchedEffect(state.step) { if (state.step is PairingStep.Paired) haptics.confirm() }
     PairingScreen(
         state = state,
         now = now,
@@ -82,6 +87,7 @@ fun PairingRoute(mode: PairingMode, invite: PairingInvite?, onClose: () -> Unit)
             onSaveName = viewModel::saveName,
             onTyped = viewModel::setTyped,
             onUseTyped = viewModel::useTyped,
+            onScanned = viewModel::scanned,
             onShowCode = viewModel::showCode,
             onEnterCode = viewModel::enterCode,
             onShare = { context.shareText(it) },
@@ -89,6 +95,7 @@ fun PairingRoute(mode: PairingMode, invite: PairingInvite?, onClose: () -> Unit)
             onAccept = viewModel::acceptInvite,
             onMatch = viewModel::theyMatch,
             onDiffer = viewModel::theyDiffer,
+            onPaired = onPaired,
             onClose = onClose,
         ),
         look = rememberOwnLook(),
@@ -106,6 +113,7 @@ class PairingActions(
     val onSaveName: () -> Unit,
     val onTyped: (String) -> Unit,
     val onUseTyped: () -> Unit,
+    val onScanned: (String) -> Unit,
     val onShowCode: () -> Unit,
     val onEnterCode: () -> Unit,
     val onShare: (String) -> Unit,
@@ -113,6 +121,7 @@ class PairingActions(
     val onAccept: () -> Unit,
     val onMatch: () -> Unit,
     val onDiffer: () -> Unit,
+    val onPaired: () -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -120,7 +129,7 @@ class PairingActions(
 fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions, look: KeeperLook = Personality.GENTLE.look) {
     val step = state.step
     PageScreen(
-        title = stringResource(
+        title = if (step is PairingStep.Paired) null else stringResource(
             when (step) {
                 is PairingStep.Check -> R.string.b_pair_check_title
                 PairingStep.Different -> R.string.b_pair_different_title
@@ -147,9 +156,11 @@ fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions, loo
                 IndigoButton(R.string.b_pair_match, actions.onMatch, loading = state.busy)
                 Second(R.string.b_pair_differ, actions.onDiffer, !state.busy)
             })
+            is PairingStep.Paired -> ({ IndigoButton(R.string.b_done, actions.onPaired) })
             else -> null
         },
     ) {
+        if (step is PairingStep.Paired) return@PageScreen PairedStep(step, look)
         if (state.problem != null) {
             Strip(StripKind.Problem, stringResource(state.problem.title()), text = stringResource(state.problem.text()))
             Spacer(Modifier.height(16.dp))
@@ -174,6 +185,30 @@ fun PairingScreen(state: PairingUiState, now: Long, actions: PairingActions, loo
     }
 }
 
+/** Two creatures that know each other now. */
+@Composable
+private fun ColumnScope.PairedStep(step: PairingStep.Paired, look: KeeperLook) {
+    val own = rememberKeeperState()
+    val other = rememberKeeperState()
+    LaunchedEffect(Unit) {
+        own.lookAt(1f, 0f)
+        other.lookAt(-1f, 0f)
+        own.hop()
+        delay(220)
+        other.hop()
+    }
+    Spacer(Modifier.weight(1f))
+    Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
+        Keeper(look, Modifier.size(144.dp, 180.dp), mood = Mood.Joy, state = own)
+        Keeper(peerLook(step.deviceId), Modifier.size(144.dp, 180.dp), Pose.Wave, Mood.Joy, state = other)
+    }
+    Spacer(Modifier.weight(1f))
+    Headline(stringResource(R.string.b_pair_done, step.name))
+    Spacer(Modifier.height(8.dp))
+    Body(stringResource(R.string.b_pair_done_text))
+    Spacer(Modifier.height(16.dp))
+}
+
 /** One Keeper through every step. It waves, sits on the code, reads what you type, and is the lock that has to close. */
 @Composable
 private fun ColumnScope.PairKeeper(state: PairingUiState, look: KeeperLook) {
@@ -189,6 +224,8 @@ private fun ColumnScope.PairKeeper(state: PairingUiState, look: KeeperLook) {
         }
     }
     LaunchedEffect(onCard) { if (onCard) keeper.land() }
+    // The open lock reaches higher than the others.
+    if (step is PairingStep.Check) Spacer(Modifier.height(16.dp))
     Keeper(
         look, Modifier.align(Alignment.CenterHorizontally).size(116.dp, 145.dp),
         pose = when (step) {
@@ -265,8 +302,7 @@ private fun ColumnScope.ShowStep(step: PairingStep.Show, now: Long, actions: Pai
 @Composable
 private fun ColumnScope.EnterStep(state: PairingUiState, actions: PairingActions) {
     val clipboard = LocalClipboardManager.current
-    Body(stringResource(R.string.b_pair_enter_text))
-    Spacer(Modifier.height(16.dp))
+    CodeCamera(actions.onScanned)
     SrTextField(
         value = state.typed,
         onValueChange = actions.onTyped,

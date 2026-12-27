@@ -76,7 +76,11 @@ internal fun ColumnScope.TalkWords(ui: BlockUi, moment: Moment) {
     Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
         val line = chat.messages.lastOrNull { !it.fromUser }?.text
         if (chat.thinking) ThinkingBubble(ui.keeper.personality, ui.keeper.name)
-        else if (line != null) key(line) { SpeechBubble(line, tailAt = if (moment == Moment.Offer) .3f else .5f) }
+        else if (line != null) key(line) {
+            // The offered app comes with a raised tail, which needs room under the bubble.
+            val offer = moment == Moment.Offer
+            SpeechBubble(line, Modifier.padding(bottom = if (offer) 18.dp else 0.dp), tailAt = if (offer) .3f else .5f)
+        }
     }
 }
 

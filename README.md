@@ -53,7 +53,8 @@ The debug app looks for the relay at `http://10.0.2.2:8099`, the emulator's addr
 computer. Release builds point at `https://relay.invalid` until you set your own relay in
 [`android/app/build.gradle.kts`](android/app/build.gradle.kts). `GROQ_API_KEY` is optional.
 
-On the phone, the app asks for usage access (to count minutes) and the accessibility service (to
+The camera is asked for only to scan a pairing code; its pictures stay on the phone, and a link works
+without it. On the phone, the app asks for usage access (to count minutes) and the accessibility service (to
 notice when a limited app opens). It reads the name of the app in front, not what is on the screen.
 
 ## Layout

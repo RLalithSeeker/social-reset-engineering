@@ -333,9 +333,12 @@ private fun Standing(bar: TailBarData, top: Long, band: Int, slim: Boolean, inde
         }
         fun stand(share: Float, ink: Int, light: Int) {
             ribbon.clear()
+            // A short one stands straight: with a bend as long as itself it would fold over.
+            val tall = (room * share).coerceAtLeast(thick * .3f)
+            val bend = if (slim) 0f else 1.6f.dp.toPx() * unit(tall / (thick * 3))
             for (k in 0..8) {
                 val u = k / 8f
-                ribbon.add(center.x + if (slim) 0f else sin(u * 4 + index) * 1.6f.dp.toPx() * u, base - u * (room * share).coerceAtLeast(1f))
+                ribbon.add(center.x + sin(u * 4 + index) * bend * u, base - u * tall)
             }
             native { ribbon.draw(this, thick, (share * top / band).coerceAtLeast(.5f), flat = true, ink = ink, light = light) }
         }

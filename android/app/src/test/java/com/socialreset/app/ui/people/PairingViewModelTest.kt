@@ -40,8 +40,8 @@ class PairingViewModelTest {
         coEvery { createPairing() } returns PairingCoordinator.CreatedPairing("sid", "code", 1_600)
     }
 
-    private fun TestScope.viewModel(mode: PairingMode = PairingMode.Show, invite: PairingInvite? = null) =
-        PairingViewModel(mode, invite, pairing, VirtualTimeSource(this, 1_000), SavedStateHandle())
+    private fun TestScope.viewModel(mode: PairingMode = PairingMode.Show, invite: PairingInvite? = null, saved: SavedStateHandle = SavedStateHandle()) =
+        PairingViewModel(mode, invite, pairing, VirtualTimeSource(this, 1_000), saved)
 
     @Test
     fun `every failure has its own sentence`() {
@@ -80,7 +80,7 @@ class PairingViewModelTest {
         viewModel.theyMatch()
         viewModel.theyMatch()
         runCurrent()
-        assertEquals(PairingStep.Paired("Meera"), viewModel.state.value.step)
+        assertEquals(PairingStep.Paired("Meera", "device"), viewModel.state.value.step)
         coVerify(exactly = 1) { pairing.confirmPendingPeer() }
     }
 
@@ -112,6 +112,42 @@ class PairingViewModelTest {
         viewModel.theyDiffer()
         assertEquals(PairingStep.Different, viewModel.state.value.step)
         verify { pairing.rejectPendingPeer() }
+    }
+
+    @Test
+    fun `a finished pairing stays finished when Android restarts the screen`() = runTest {
+        val invite = PairingInvite("other", "secret")
+        coEvery { pairing.joinPairing(invite) } returns peer
+        coEvery { pairing.confirmPendingPeer() } returns TrustedPeer("device", "Meera", "key", "BLUE-ORBIT-71-MAPLE", 0, PeerStatus.ACTIVE, 1)
+        val saved = SavedStateHandle()
+        val before = viewModel(PairingMode.Enter, invite, saved)
+        before.acceptInvite()
+        runCurrent()
+        before.theyMatch()
+        runCurrent()
+        assertEquals(PairingStep.Paired("Meera", "device"), viewModel(PairingMode.Enter, invite, saved).state.value.step)
+    }
+
+    @Test
+    fun `a code in front of the camera joins once`() = runTest {
+        coEvery { pairing.joinPairing(any<PairingInvite>()) } throws UnknownHostException() andThen peer
+        val viewModel = viewModel(PairingMode.Enter)
+        viewModel.scanned("https://example.com")
+        assertEquals(PairingProblem.NOT_A_CODE, viewModel.state.value.problem)
+
+        val code = "socialreset://pair?sid=a&code=b.AAAAAAAAAAAAAAAAAAAAAA"
+        repeat(5) {
+            viewModel.scanned(code)
+            runCurrent()
+        }
+        assertEquals(PairingProblem.OFFLINE, viewModel.state.value.problem)
+        coVerify(exactly = 1) { pairing.joinPairing(any<PairingInvite>()) }
+
+        viewModel.useTyped()
+        runCurrent()
+        assertTrue(viewModel.state.value.step is PairingStep.Check)
+        viewModel.scanned("$code-late")
+        assertTrue("a late picture must not leave the comparison", viewModel.state.value.step is PairingStep.Check)
     }
 
     @Test

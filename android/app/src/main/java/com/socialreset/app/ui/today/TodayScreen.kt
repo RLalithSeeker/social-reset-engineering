@@ -130,7 +130,7 @@ fun TodayScreen(ui: TodayUi?, look: KeeperLook, actions: TodayActions) {
         field = if (night) Field.Night else Field.Day,
         hero = {
             when {
-                waiting || ui == null -> KeeperMoment(look, mood = Mood.Listen)
+                waiting -> KeeperMoment(look, mood = Mood.Listen)
                 ui.totalSeconds != null -> Total(ui, ui.totalSeconds, look, night)
                 // The strip below says what went wrong; "no reading" would be a second, different claim.
                 ui.failed -> KeeperMoment(look, mood = Mood.Wary, tail = TailMode.Lock(open = true))

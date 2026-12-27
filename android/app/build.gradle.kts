@@ -87,6 +87,8 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.tink.android)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.view)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

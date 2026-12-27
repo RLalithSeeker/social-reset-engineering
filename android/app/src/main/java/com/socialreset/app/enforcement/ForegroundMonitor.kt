@@ -21,6 +21,7 @@ class ForegroundMonitor(
     /** Everything on screen: in split screen a second app is open without being the latest. */
     private val onScreen: suspend () -> List<String> = { emptyList() },
     private val block: (Decision.Block) -> Unit,
+    private val blockIsUp: () -> Boolean = { false },
     /** The block screen did not come up; get the app out of the way some other way. */
     private val leave: () -> Unit,
 ) {
@@ -74,6 +75,11 @@ class ForegroundMonitor(
                     shown++
                     // Once our screen is up it becomes the current app and this loop is cancelled.
                     delay(SHOW_GRACE_MILLIS)
+                    // An app that starts slowly reports its window after ours is up already.
+                    if (blockIsUp()) {
+                        current = ownPackage
+                        return
+                    }
                 }
             }
         }

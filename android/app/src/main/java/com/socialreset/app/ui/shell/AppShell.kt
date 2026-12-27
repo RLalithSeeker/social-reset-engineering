@@ -288,6 +288,12 @@ fun AppShell(
                             mode = PairingMode.entries.firstOrNull { it.name == args?.getString("mode") } ?: PairingMode.Show,
                             invite = if (sid != null && code != null) PairingInvite(sid, code) else null,
                             onClose = back,
+                            onPaired = {
+                                if (entry.isOnTop()) {
+                                    nav.popBackStack()
+                                    if (onboarded) nav.openTab(Routes.PEOPLE)
+                                }
+                            },
                         )
                     }
                     screen(Routes.ONBOARDING) { entry, go, _ ->

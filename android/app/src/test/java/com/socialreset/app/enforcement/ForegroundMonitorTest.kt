@@ -21,6 +21,7 @@ class ForegroundMonitorTest {
     private val shownAt = mutableListOf<Long>()
     private val asked = mutableListOf<String>()
     private var left = 0
+    private var blockUp = false
     private var visible = emptyList<String>()
     private var decide: () -> Decision = { Decision.Allow(null) }
     private val changes = MutableSharedFlow<Unit>()
@@ -35,6 +36,7 @@ class ForegroundMonitorTest {
             evaluate = { asked += it; decide() },
             onScreen = { visible },
             block = { shownAt += currentTime; if (screenAppears) monitor.onForeground(own) },
+            blockIsUp = { blockUp },
             leave = { left++ },
         )
         monitor.follow(changes)
@@ -128,6 +130,26 @@ class ForegroundMonitorTest {
         monitor.onScreen(true)
         runCurrent()
         assertEquals(1, shownAt.size)
+    }
+
+    @Test
+    fun `a slow app that reports itself after the block screen does not close it`() = runTest {
+        val monitor = monitor()
+        decide = { blocked }
+        monitor.onForeground(CHAT.packageName)
+        runCurrent()
+        blockUp = true
+        monitor.onForeground(CHAT.packageName)
+        advanceTimeBy(60_000)
+        assertEquals(0, left)
+        assertEquals(own, monitor.current)
+
+        // Somebody finds a way back to the app: it is judged like any other time.
+        blockUp = false
+        val before = shownAt.size
+        monitor.onForeground(CHAT.packageName)
+        runCurrent()
+        assertEquals(before + 1, shownAt.size)
     }
 
     @Test

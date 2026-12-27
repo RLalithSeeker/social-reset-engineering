@@ -14,7 +14,7 @@ real protocol, written separately from the app.
 | Schedule | Closes the app in the middle of use, with hours that run past midnight |
 | Pass | Ends by itself, also when the app's process was killed meanwhile and in split screen |
 | Check-in | Pass, Hold and countdown, with AI answers from the relay |
-| Pairing | Invite link, same phrase on both sides |
+| Pairing | Invite link and scanning the code, same phrase on both sides |
 | Asking a friend | Yes opens the app and it closes again; no, withdrawal and a forged grant keep it closed |
 | Answering a friend | Notification, request screen, signed grant accepted by the other side |
 | Focus | One stretch and Pomodoro with its break, ending early |
@@ -24,7 +24,7 @@ real protocol, written separately from the app.
 ## Not checked
 
 - Real phones, above all makers that stop background services.
-- Scanning a QR code with a camera, and TalkBack from start to end.
+- TalkBack from start to end.
 - A release build. It needs a relay address and a signing key.
 
 ## Known gaps

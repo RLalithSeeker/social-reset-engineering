@@ -62,6 +62,16 @@ class BlockOverlayActivity : ComponentActivity() {
         setContent { SocialResetTheme { BlockRoute(viewModel, actions, onReveal = ::reveal) } }
     }
 
+    override fun onResume() {
+        super.onResume()
+        inFront = true
+    }
+
+    override fun onPause() {
+        inFront = false
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -116,6 +126,10 @@ class BlockOverlayActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Only touched on the main thread. */
+        var inFront = false
+            private set
+
         private const val EXTRA_PACKAGE = "packageName"
         private const val EXTRA_LABEL = "label"
 

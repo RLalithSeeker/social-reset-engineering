@@ -70,13 +70,15 @@ internal fun lockStars(count: Int, scale: Float): FloatArray {
 }
 
 /** Three colours from top to bottom for each point of the way up. */
-private val SkyAt = floatArrayOf(0f, .14f, .30f, .40f, .60f, .82f, 1f)
+private val SkyAt = floatArrayOf(0f, .14f, .30f, .40f, .60f, .64f, .82f, 1f)
 private val SkyColors = longArrayOf(
     0xFF8FD3D6, 0xFFD8F0E6, 0xFFFFE9B8,
     0xFFA9DDD8, 0xFFFFF0CF, 0xFFFFD98C,
     0xFF6FB9BF, 0xFFFFDFA6, 0xFFFFB85E,
     0xFF14606B, 0xFF6FA79E, 0xFFFFB48A,
     0xFF0C4C58, 0xFF2B7C82, 0xFFF2A188,
+    // The ground goes dark quickly: words on a half-dark sky can be read in neither colour.
+    0xFF0A424E, 0xFF1F6C76, 0xFF2B6A6D,
     0xFF062E39, 0xFF0F5560, 0xFF2E6C6E,
     0xFF03181F, 0xFF073540, 0xFF0F5A62,
 )
@@ -90,8 +92,8 @@ private const val HANDS = 280f
 /** From here on the top of the sky is dark enough for light text. */
 private const val DUSK = .355f
 
-/** The lower edge of the sky stays bright much longer than its top. */
-private const val DARK_GROUND = .74f
+/** The lower edge of the sky stays bright much longer than its top. Halfway through its short dusk in [SkyAt]. */
+private const val DARK_GROUND = .62f
 
 /** What the buttons at the lower edge of [FocusClimb] lie on. */
 val LocalClimbGround = compositionLocalOf { Field.Day }

@@ -48,7 +48,7 @@ backend/
 - **Auth before subscription.** WS either carries `?token=` or a first-JSON-message token; the connection is accepted, but no subscription/fan-out happens until the token is verified. Subject must equal the URL `deviceId`. Failures close with 1008.
 - **Authorization per relay.** `relay_event` only delivers between the two participants of the owning reset session; a relayed event's `senderDeviceId`/`recipientDeviceId` are checked but their signature is not — per spec, signature verification is the Android client's job.
 - **Rate limiting.** Per-device in-process sliding window (register 3/min, pairing create 5/min, event relay 60/min). Documented as demo-grade; README notes the Redis swap.
-- **TTL expiry.** Pairing sessions (10 min), reset sessions (24 h), relayed events (24 h behind their session) are swept by a background task disabled in tests.
+- **TTL expiry.** Pairing sessions (5 min), reset sessions (24 h), relayed events (24 h behind their session) are swept by a background task disabled in tests.
 - **Secrets via env only.** `SR_SERVER_SECRET` has no default; boot hard-fails without it. Pairing codes stored hashed (SHA-256), compared with `hmac.compare_digest`.
 - **Logging.** Structured JSON; `deviceId` redacted to first 8 chars; codes/tokens/signatures/key material never logged.
 - **Body cap.** 8192-byte max body enforced via Content-Length middleware (413) plus a route-level post-read check for chunked bodies.
