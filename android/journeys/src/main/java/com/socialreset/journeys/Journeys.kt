@@ -149,10 +149,7 @@ class Journeys {
         assertTrue("Focus did not close the app", waitFront(APP, 8))
         see(word("a_in_focus"))
         openOurs()
-        tap(word("a_end_early"))
-        see(word("a_end_now_question"))
-        val button = device.findObjects(androidx.test.uiautomator.By.text(word("a_end_early"))).maxBy { it.visibleBounds.centerY() }.visibleBounds
-        device.swipe(button.centerX(), button.centerY(), button.centerX(), button.centerY(), 500)
+        Phone.endFocus()
         see(word("a_one_stretch"), 12.0)
     }
 

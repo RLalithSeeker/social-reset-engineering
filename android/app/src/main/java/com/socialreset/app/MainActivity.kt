@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         private fun arrivalFrom(intent: Intent): Arrival? {
             // Reopened from Recents: the old link must not be followed again.
             if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
-            PairingInvite.parse(intent.dataString)?.let { return Arrival.Invite(it) }
+            intent.dataString?.let { link -> return PairingInvite.parse(link)?.let(Arrival::Invite) ?: Arrival.BadLink }
             return intent.getStringExtra(AppNotifier.EXTRA_DESTINATION)?.let { Arrival.Tab(it) }
         }
     }

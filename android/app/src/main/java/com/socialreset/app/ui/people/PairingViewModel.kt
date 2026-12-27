@@ -18,7 +18,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-enum class PairingMode { Show, Enter }
+enum class PairingMode {
+    Show, Enter,
+
+    /** A pairing link was opened that is cut off or damaged: say so, and offer to paste the whole one. */
+    BadLink
+}
 
 enum class PairingProblem {
     OFFLINE, ENDED, UNKNOWN_CODE, USED, NOT_JOINED, TOO_MANY, OWN_CODE, NOT_A_CODE, KEY_CHANGED, SERVER
@@ -189,6 +194,10 @@ class PairingViewModel(
         when {
             invite != null -> go(PairingStep.AskFirst)
             mode == PairingMode.Enter -> go(PairingStep.Enter)
+            mode == PairingMode.BadLink -> {
+                go(PairingStep.Enter)
+                _state.update { it.copy(problem = PairingProblem.NOT_A_CODE) }
+            }
             else -> showCode()
         }
     }

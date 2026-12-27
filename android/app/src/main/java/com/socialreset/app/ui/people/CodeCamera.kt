@@ -79,7 +79,7 @@ private fun Context.wouldExplain() =
 
 /** Reads a pairing code. The pictures are looked at on this phone and thrown away. Without a camera only the words remain. */
 @Composable
-internal fun ColumnScope.CodeCamera(onText: (String) -> Unit) {
+internal fun ColumnScope.CodeCamera(askAtOnce: Boolean, onText: (String) -> Unit) {
     val context = LocalContext.current
     val hasCamera = remember { context.packageManager.run { hasSystemFeature(PackageManager.FEATURE_CAMERA) || hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT) } }
     var allowed by remember { mutableStateOf(context.mayUseCamera()) }
@@ -97,7 +97,7 @@ internal fun ColumnScope.CodeCamera(onText: (String) -> Unit) {
     // The answer can also be changed in the settings.
     OnResume { allowed = context.mayUseCamera() }
     LaunchedEffect(Unit) {
-        if (hasCamera && !allowed && !asked) {
+        if (askAtOnce && hasCamera && !allowed && !asked) {
             asked = true
             ask.launch(Manifest.permission.CAMERA)
         }

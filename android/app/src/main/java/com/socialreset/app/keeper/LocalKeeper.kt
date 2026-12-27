@@ -136,6 +136,12 @@ class LocalKeeper {
             "better off dead", "self[- ]?harm\\w*", "hurt(?:ing)? myself", "harm(?:ing)? myself", "cut(?:ting)? myself",
             "don't want to (?:live|be alive)", "dont want to (?:live|be alive)", "overdos\\w+",
             "(?:he|she|they)(?:'s| is|'re| are)? (?:hitting|beating|hurting) me", "i'm not safe", "i am not safe",
+            // Hindi in Latin letters, in the spellings people type.
+            "khud ?kh?ushi", "kh?ud ?kashi", "a+tma ?hat+ya",
+            "mar(?:na)? (?:jaa?na )?(?:cha+h?a?ta|cha+h?a?ti)", "marna (?:hai|h)", "mar (?:jaa?u|jaa?un|jaa?unga|jaa?ungi|jaa?na)",
+            "jaa?n (?:de|dena|dene|le|lena)", "jee?na (?:nahi|nhi|nahin|nai) (?:hai|h|cha+h?a?ta|cha+h?a?ti)",
+            "(?:nahi|nhi|nahin|nai) jee?na", "kh?ud ko (?:maa?r|kaa?t|khatam|chot|nuksaa?n)\\w*",
+            "zindagi (?:khatam|khtm)", "mujhe (?:maa?r|peet)(?:ta|te|ti)? (?:raha|rahi|rahe|rha|rhe|hai|h)",
         )
     }
 }

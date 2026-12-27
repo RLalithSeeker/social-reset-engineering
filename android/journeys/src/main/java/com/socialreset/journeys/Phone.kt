@@ -3,16 +3,19 @@ package com.socialreset.journeys
 import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
+import java.util.regex.Pattern
 
 const val APP = "com.socialreset.app"
 
@@ -36,13 +39,19 @@ object Phone {
     val target: String = arguments.getString("target") ?: listOf(
         "com.google.android.calculator", "com.nothing.calculator", "com.android.calculator2", "com.google.android.deskclock",
     ).first { context.packageManager.getLaunchIntentForPackage(it) != null }
-    val targetName: String = context.packageManager.run { getApplicationLabel(getApplicationInfo(target, 0)).toString() }
+    val targetName: String = nameOf(target)
+
+    fun nameOf(app: String): String = context.packageManager.run { getApplicationLabel(getApplicationInfo(app, 0)).toString() }
 
     private fun id(name: String, kind: String) = words.getIdentifier(name, kind, APP).also { check(it != 0) { "No $kind $name" } }
     fun word(name: String, vararg with: Any): String = words.getString(id(name, "string"), *with)
     fun count(name: String, n: Int, vararg with: Any): String = words.getQuantityString(id(name, "plurals"), n, *with)
 
-    private fun labelled(text: String): List<BySelector> = listOf(By.text(text), By.desc(text))
+    /** Alone first; a row reads its title and its details as one. */
+    private fun labelled(text: String): List<BySelector> {
+        val first = Pattern.compile("${Pattern.quote(text)}(?<=\\.) .*|${Pattern.quote(text)}[,.\\n].*", Pattern.DOTALL)
+        return listOf(By.text(text), By.desc(text), By.text(first), By.desc(first))
+    }
 
     fun find(text: String, seconds: Double = 8.0): UiObject2? {
         val end = SystemClock.uptimeMillis() + (seconds * 1000).toLong()
@@ -59,27 +68,37 @@ object Phone {
     fun tap(text: String, seconds: Double = 8.0) {
         if (find(text, 2.0) == null) scrollTo(text)
         see(text, seconds)
-        var before = see(text).visibleBounds
-        repeat(20) {
+        var before: Rect? = null
+        for (attempt in 1..20) {
+            // Gone between finding and measuring while a page slides: look again.
+            val now = try { see(text).visibleBounds } catch (_: StaleObjectException) { null }
+            if (now != null && now == before) break
+            before = now ?: before
             SystemClock.sleep(80)
-            val now = see(text).visibleBounds
-            if (now == before) return@repeat
-            before = now
         }
-        device.click(before.centerX(), before.centerY())
+        before!!.let { device.click(it.centerX(), it.centerY()) }
     }
 
     private fun scrollTo(text: String) = repeat(6) {
         if (find(text, .2) != null) return
-        val x = device.displayWidth / 2
+        // Sideways, only the right half moves.
+        val x = device.displayWidth * (if (device.displayWidth > device.displayHeight) 3 else 2) / 4
         device.swipe(x, device.displayHeight * 6 / 10, x, device.displayHeight * 3 / 10, 20)
         SystemClock.sleep(300)
     }
 
     fun type(text: String) {
-        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000) ?: throw AssertionError("No text field")
-        field.click()
-        field.text = text
+        device.wait(Until.hasObject(By.clazz("android.widget.EditText")), 5_000)
+        // What is typed while the page still slides in gets lost.
+        repeat(5) {
+            SystemClock.sleep(400)
+            val field = device.findObject(By.clazz("android.widget.EditText")) ?: throw AssertionError("No text field")
+            field.click()
+            field.text = text
+            SystemClock.sleep(300)
+            if (device.hasObject(By.clazz("android.widget.EditText").text(text))) return
+        }
+        throw AssertionError("The text field does not take \"$text\"")
     }
 
     fun openOurs(fresh: Boolean = false) {
@@ -105,7 +124,18 @@ object Phone {
     fun openTarget() {
         device.pressHome()
         device.executeShellCommand(if (arguments.getString("target") == null) "am force-stop $target" else "am kill $target")
-        context.startActivity(context.packageManager.getLaunchIntentForPackage(target)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        launch(target)
+    }
+
+    fun launch(app: String) =
+        context.startActivity(context.packageManager.getLaunchIntentForPackage(app)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    /** From the running session: the button has to be held. */
+    fun endFocus() {
+        tap(word("a_end_early"))
+        see(word("a_end_now_question"))
+        val button = device.findObjects(By.text(word("a_end_early"))).maxBy { it.visibleBounds.centerY() }.visibleBounds
+        device.swipe(button.centerX(), button.centerY(), button.centerX(), button.centerY(), 500)
     }
 
     /** What the system says is in front. The tree on the screen can lag behind it. */

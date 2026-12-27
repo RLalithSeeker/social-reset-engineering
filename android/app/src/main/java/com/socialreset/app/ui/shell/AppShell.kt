@@ -84,6 +84,7 @@ import kotlinx.coroutines.flow.first
 /** Something outside the app asked for a place in it. */
 sealed interface Arrival {
     data class Invite(val invite: PairingInvite) : Arrival
+    data object BadLink : Arrival
     data class Tab(val destination: String) : Arrival
 }
 
@@ -159,6 +160,7 @@ fun AppShell(
         if (arrival == null || entry == null) return@LaunchedEffect
         when (arrival) {
             is Arrival.Invite -> nav.navigate(Routes.pair(PairingMode.Enter, arrival.invite)) { launchSingleTop = true }
+            Arrival.BadLink -> nav.navigate(Routes.pair(PairingMode.BadLink)) { launchSingleTop = true }
             is Arrival.Tab -> if (onboarded) {
                 nav.openTab(
                     when (arrival.destination) {

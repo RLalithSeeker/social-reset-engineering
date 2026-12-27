@@ -47,6 +47,12 @@ class LocalKeeperTest {
     fun `danger is recognised and answered without jokes by every personality`() {
         assertTrue(keeper.isCrisis("sometimes I want to die"))
         assertFalse(keeper.isCrisis("my phone battery died"))
+        listOf(
+            "main marna chahta hu", "marna chahti hoon", "mar jaana chahta hu", "khudkushi kar lunga", "aatmahatya", "jeena nahi chahta",
+            "nahi jeena mujhe", "jaan de dunga", "apni jaan dena hai", "khud ko khatam kar lu", "khud ko maarna hai", "wo mujhe maarta hai",
+        ).forEach { assertTrue(it, keeper.isCrisis(it)) }
+        listOf("jaane do yaar", "marketing ka kaam", "match khatam ho gaya", "jeans order karni hai", "maa ko call karna hai", "phone ki battery khatam")
+            .forEach { assertFalse(it, keeper.isCrisis(it)) }
         Personality.entries.forEach { assertEquals(keeper.crisisLine(), keeper.talkReply("I want to hurt myself", it)) }
     }
 

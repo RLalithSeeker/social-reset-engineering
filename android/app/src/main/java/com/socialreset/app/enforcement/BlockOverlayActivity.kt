@@ -38,8 +38,11 @@ class BlockOverlayActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(MainActivity.LightBars, MainActivity.LightBars)
         super.onCreate(savedInstanceState)
-        app = appFrom(intent) ?: return goHome()
-        viewModel.show(app)
+        // After an update Android starts this screen without an app. A real block can still be on its way, see onResume.
+        appFrom(intent)?.let {
+            app = it
+            viewModel.show(it)
+        }
         val actions = BlockActions(
             onHome = ::goHome,
             onOpenApp = ::openApp,
@@ -64,7 +67,7 @@ class BlockOverlayActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::app.isInitialized) showing = app.packageName
+        if (::app.isInitialized) showing = app.packageName else goHome()
     }
 
     override fun onPause() {

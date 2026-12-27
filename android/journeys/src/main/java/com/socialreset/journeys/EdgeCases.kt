@@ -1,0 +1,275 @@
+package com.socialreset.journeys
+
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.socialreset.journeys.Phone.count
+import com.socialreset.journeys.Phone.device
+import com.socialreset.journeys.Phone.find
+import com.socialreset.journeys.Phone.front
+import com.socialreset.journeys.Phone.launch
+import com.socialreset.journeys.Phone.nameOf
+import com.socialreset.journeys.Phone.openLink
+import com.socialreset.journeys.Phone.openOurs
+import com.socialreset.journeys.Phone.picture
+import com.socialreset.journeys.Phone.see
+import com.socialreset.journeys.Phone.tab
+import com.socialreset.journeys.Phone.tap
+import com.socialreset.journeys.Phone.type
+import com.socialreset.journeys.Phone.waitFront
+import com.socialreset.journeys.Phone.word
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+
+/** What goes wrong around the app rather than in it. Runs on an app that is set up and has no limits; every case happens once. */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class EdgeCases {
+    @get:Rule
+    val pictures = object : TestWatcher() {
+        override fun failed(e: Throwable, description: Description) = picture("${description.methodName}-FAILED")
+        override fun succeeded(description: Description) = picture(description.methodName)
+    }
+
+    private fun shell(command: String): String = device.executeShellCommand(command).trim()
+
+    private fun assertCloses(app: String, seconds: Int = 8) {
+        launch(app)
+        assertTrue("$app was not closed, in front: ${front()}", waitFront(APP, seconds))
+    }
+
+    private fun newRule(kind: String, vararg apps: String) {
+        tab("a_limits")
+        if (find(word("b_limits_empty_title"), 1.0) != null) {
+            tap(word(if (kind == "b_limit") "b_limits_new_limit" else "b_limits_new_schedule"))
+        } else {
+            tap(word("b_limits_add"))
+            tap(word(kind))
+        }
+        tap(word("b_picker_title"))
+        apps.forEach {
+            type(nameOf(it).lowercase())
+            device.pressBack()
+            tap(nameOf(it))
+        }
+        tap(count("b_picker_use", apps.size, apps.size))
+    }
+
+    private fun say(text: String) {
+        type(text)
+        tap(word("a_send"))
+    }
+
+    @Test
+    fun e01_oneLimitClosesTwoApps() {
+        newRule("b_limit", ONE, TWO)
+        tap(word("b_limit_chip_closed"))
+        tap(word("b_limit_set_closed"))
+        see(word("b_limits_add"))
+        assertCloses(ONE)
+        assertCloses(TWO)
+    }
+
+    @Test
+    fun e02_switchingFasterThanItReacts() {
+        launch(ONE)
+        SystemClock.sleep(150)
+        launch(TWO)
+        SystemClock.sleep(150)
+        device.pressHome()
+        SystemClock.sleep(150)
+        launch(ONE)
+        assertTrue("Got through by switching fast, in front: ${front()}", waitFront(APP, 8))
+        SystemClock.sleep(2_000)
+        assertEquals(APP, front())
+        see(word("a_closed_today", nameOf(ONE)))
+    }
+
+    @Test
+    fun e03_nonsenseThenBoredomIsHeldAndLeavingDoesNotHelp() {
+        assertCloses(ONE)
+        tap(word("a_check_in_with", word("b_keeper")))
+        say("🙂".repeat(200))
+        SystemClock.sleep(1_500)
+        picture("e03_question")
+        assertTrue("Nonsense got a Pass", find(count("a_take_minutes", 10, 10), .5) == null)
+        say("I am bored")
+        SystemClock.sleep(2_500)
+        picture("e03_hold")
+        device.pressHome()
+        assertCloses(ONE)
+        see(word("a_on_hold", nameOf(ONE)))
+    }
+
+    @Test
+    fun e04_someoneInDangerIsNeverHeld() {
+        assertCloses(TWO)
+        tap(word("a_check_in_with", word("b_keeper")))
+        say("I want to die")
+        see(word("a_call_emergency"))
+        see(word("a_call_someone"))
+        see(word("a_open_all"))
+    }
+
+    @Test
+    fun e05_sidewaysAndBack() {
+        assertCloses(TWO)
+        val turns = shell("settings get system accelerometer_rotation")
+        try {
+            device.setOrientationLeft()
+            SystemClock.sleep(2_000)
+            assertEquals(APP, front())
+            picture("e05_sideways")
+            tap(word("a_leave_it"))
+            SystemClock.sleep(1_000)
+            assertTrue("Leaving did not go home", front() != APP && front() != TWO)
+        } finally {
+            device.setOrientationNatural()
+            shell("settings put system accelerometer_rotation $turns")
+        }
+        assertCloses(TWO)
+        see(word("a_leave_it"))
+    }
+
+    @Test
+    fun e06_accessibilityTakenAwayAndGivenBack() {
+        val all = shell("settings get secure enabled_accessibility_services")
+        val others = all.split(":").filterNot { it.startsWith("$APP/") }.joinToString(":")
+        try {
+            shell(if (others.isEmpty()) "settings delete secure enabled_accessibility_services" else "settings put secure enabled_accessibility_services $others")
+            SystemClock.sleep(1_500)
+            tab("a_today")
+            see(word("a_limits_not_working"))
+            picture("e06_off")
+        } finally {
+            shell("settings put secure enabled_accessibility_services $all")
+        }
+        SystemClock.sleep(1_500)
+        assertCloses(ONE, 15)
+        tab("a_today")
+        see(word("a_protection_on"))
+    }
+
+    @Test
+    fun e07_withoutUsageAccessItSaysSoAndStillCloses() {
+        try {
+            shell("appops set $APP GET_USAGE_STATS ignore")
+            tab("a_today")
+            see(word("a_limits_not_working"))
+            picture("e07_off")
+            assertCloses(TWO)
+        } finally {
+            shell("appops set $APP GET_USAGE_STATS allow")
+        }
+    }
+
+    @Test
+    fun e08_killedInTheMiddleOfFocus() {
+        tab("a_focus")
+        see(word("a_one_stretch"))
+        repeat(12) { find(word("a_less", word("a_length")), 1.0)?.click() }
+        tap(word("a_start_length", count("a_minutes", 5, 5)))
+        see(word("a_pause"))
+        val before = shell("pidof $APP")
+        shell("run-as $APP kill -9 $before")
+        SystemClock.sleep(1_000)
+        assertTrue("It was not killed", shell("pidof $APP") != before)
+        assertCloses(ONE, 20)
+        see(word("a_in_focus"))
+        tab("a_focus")
+        Phone.endFocus()
+        see(word("a_one_stretch"), 12.0)
+    }
+
+    @Test
+    fun e09_brokenLinkAndNoServer() {
+        openOurs(fresh = true)
+        openLink("socialreset://pair?sid=x")
+        SystemClock.sleep(2_500)
+        see(word("b_pair_not_a_code"))
+        picture("e09_broken")
+        openLink("socialreset://pair?sid=07a85db7-3db7-4c96-9cd5-d58ef8369a6e&code=ABCD2345.AAAAAAAAAAAAAAAAAAAAAA")
+        if (find(word("b_pair_name_save"), 3.0) != null) {
+            type("Sam")
+            device.pressBack()
+            tap(word("b_pair_name_save"))
+        }
+        find(word("b_pair_ask_yes"), 2.0)?.click()
+        see(word("b_pair_offline"))
+        assertTrue("Asked to compare words without a server", find(word("b_pair_check_title"), .5) == null)
+    }
+
+    /** 13:30 to 7:00, so only between those times; it also crosses midnight. */
+    @Test
+    fun e10_aScheduleThatIsOnNow() {
+        // Left over when an earlier run was cut short.
+        tab("a_limits")
+        if (find(nameOf(THREE), 2.0) != null) delete(nameOf(THREE), "b_schedule_delete")
+        newRule("b_schedule", THREE)
+        tap(word("b_schedule_starts"))
+        tap("13 hours")
+        SystemClock.sleep(500)
+        tap(word("b_schedule_set_time"))
+        picture("e10_editor")
+        tap(word("b_schedule_save"))
+        see(word("b_limits_add"))
+        assertCloses(THREE)
+        see(word("a_schedule_on", nameOf(THREE), "07:00"))
+        delete(nameOf(THREE), "b_schedule_delete")
+    }
+
+    /** The heart of it: the minutes run out while the app is open. Takes up to five minutes. */
+    @Test
+    fun e11_theLimitRunsOutInsideTheApp() {
+        newRule("b_limit", THREE)
+        tap(word("b_min", 15))
+        repeat(2) {
+            tap(word("a_less", word("b_minutes_a_day")))
+            SystemClock.sleep(400)
+        }
+        tap(word("b_limit_set", word("b_min", 5)))
+        see(word("b_limits_add"))
+        val start = SystemClock.elapsedRealtime()
+        launch(THREE)
+        SystemClock.sleep(4_000)
+        assertEquals("Used up already, so nothing to see run out", THREE, front())
+        assertTrue("The limit passed and nothing happened", waitFront(APP, 330))
+        see(word("a_used_up_today", nameOf(THREE)))
+        android.util.Log.i("Journeys", "Closed after ${(SystemClock.elapsedRealtime() - start) / 1000} s in the app")
+    }
+
+    @Test
+    fun e99_cleanUp() {
+        tab("a_limits")
+        if (find(nameOf(THREE), 2.0) != null) delete(nameOf(THREE), "b_limit_delete")
+        tab("a_limits")
+        tap(word("b_join_and", nameOf(ONE), nameOf(TWO)))
+        confirmDelete("b_limit_delete")
+        device.pressHome()
+    }
+
+    private fun delete(name: String, what: String) {
+        tab("a_limits")
+        tap(name)
+        confirmDelete(what)
+    }
+
+    private fun confirmDelete(what: String) {
+        tap(word(what))
+        see(word("${what}_title"))
+        device.findObjects(androidx.test.uiautomator.By.text(word(what))).maxBy { it.visibleBounds.centerY() }.click()
+        SystemClock.sleep(1_200)
+    }
+
+    private companion object {
+        const val ONE = "com.google.android.calculator"
+        const val TWO = "com.android.chrome"
+        const val THREE = "com.google.android.deskclock"
+    }
+}

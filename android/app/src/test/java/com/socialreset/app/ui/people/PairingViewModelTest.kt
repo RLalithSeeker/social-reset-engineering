@@ -99,6 +99,15 @@ class PairingViewModelTest {
     }
 
     @Test
+    fun `a damaged link says so and takes the whole one`() = runTest {
+        val viewModel = viewModel(PairingMode.BadLink)
+        assertEquals(PairingStep.Enter, viewModel.state.value.step)
+        assertEquals(PairingProblem.NOT_A_CODE, viewModel.state.value.problem)
+        viewModel.setTyped("socialreset://pair?sid=other")
+        assertNull(viewModel.state.value.problem)
+    }
+
+    @Test
     fun `an opened link asks before it joins`() = runTest {
         val invite = PairingInvite("other", "secret")
         coEvery { pairing.joinPairing(invite) } returns peer

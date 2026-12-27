@@ -302,7 +302,8 @@ private fun ColumnScope.ShowStep(step: PairingStep.Show, now: Long, actions: Pai
 @Composable
 private fun ColumnScope.EnterStep(state: PairingUiState, actions: PairingActions) {
     val clipboard = LocalClipboardManager.current
-    CodeCamera(actions.onScanned)
+    // Somebody who opened a damaged link has not asked to scan anything.
+    CodeCamera(askAtOnce = state.problem == null, actions.onScanned)
     SrTextField(
         value = state.typed,
         onValueChange = actions.onTyped,
