@@ -49,3 +49,7 @@ TASKS/
 IMPLEMENTATION_CHECKLIST.md
 SOURCES.md
 verify.ps1
+
+# Rendered pictures
+design/keeper/out/
+__pycache__/
