@@ -7,16 +7,32 @@ from fastapi import APIRouter, status, WebSocket, WebSocketDisconnect
 from app.config import get_settings
 from app.logging import redact_device
 from app.security import decode_device_token
-from app.services.relay_service import ws_fanout
+from app.services.relay_service import (
+    OutboxItem,
+    confirm_delivered,
+    record_attempt,
+    undelivered_events,
+    ws_fanout,
+)
 
 logger = logging.getLogger("socialreset")
 router = APIRouter(tags=["ws"])
 
 
-async def _send_loop(websocket: WebSocket, outbox: asyncio.Queue) -> None:
+CLEAN_CLOSE_CODES = (1000, 1001, 1005)
+
+
+async def _send_loop(websocket: WebSocket, outbox: asyncio.Queue, sent: list[int]) -> None:
     while True:
-        raw = await outbox.get()
+        row_id, raw = await outbox.get()
         await websocket.send_bytes(raw)
+        record_attempt(row_id)
+        sent.append(row_id)
+
+
+def _confirm(sent: list[int]) -> None:
+    confirm_delivered(sent)
+    sent.clear()
 
 
 @router.websocket("/v1/ws/{device_id}")
@@ -59,9 +75,14 @@ async def device_ws(websocket: WebSocket, device_id: str) -> None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="too many connections")
         return
 
-    outbox: asyncio.Queue[bytes] = asyncio.Queue()
+    # No await from the backlog read to the subscribe: an event relayed meanwhile
+    # would otherwise be missed or jump the queue.
+    outbox: asyncio.Queue[OutboxItem] = asyncio.Queue()
+    for item in undelivered_events(device_id):
+        outbox.put_nowait(item)
     ws_fanout.subscribe(device_id, outbox)
-    send_task = asyncio.create_task(_send_loop(websocket, outbox))
+    sent: list[int] = []
+    send_task = asyncio.create_task(_send_loop(websocket, outbox, sent))
     logger.info("ws_connected device=%s", redact_device(device_id))
 
     try:
@@ -70,12 +91,15 @@ async def device_ws(websocket: WebSocket, device_id: str) -> None:
                 message = await asyncio.wait_for(
                     websocket.receive_text(), timeout=settings.ws_idle_timeout_seconds
                 )
+                _confirm(sent)
                 if message.strip() == "ping":
                     await websocket.send_text("pong")
             except asyncio.TimeoutError:
                 await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="idle timeout")
                 break
-            except WebSocketDisconnect:
+            except WebSocketDisconnect as closed:
+                if closed.code in CLEAN_CLOSE_CODES:
+                    _confirm(sent)
                 break
     finally:
         ws_fanout.unsubscribe(device_id, outbox)
@@ -84,4 +108,6 @@ async def device_ws(websocket: WebSocket, device_id: str) -> None:
             await send_task
         except asyncio.CancelledError:
             pass
+        except Exception as error:
+            logger.info("ws_send_failed device=%s reason=%s", redact_device(device_id), type(error).__name__)
         logger.info("ws_disconnected device=%s", redact_device(device_id))

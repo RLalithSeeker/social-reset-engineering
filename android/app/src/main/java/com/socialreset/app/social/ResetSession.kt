@@ -37,4 +37,8 @@ data class ResetSession(
     val nextOutboundSequence: Int = 0,
     val grantId: String? = null,
     val failureReason: String? = null,
+    /** What the requester calls the app; the peer may not have it installed. Untrusted text. */
+    val appLabel: String? = null,
+    /** How long the requester asked for. */
+    val requestedSeconds: Long = 10 * 60L,
 )

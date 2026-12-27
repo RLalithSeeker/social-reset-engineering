@@ -6,21 +6,22 @@ import com.socialreset.app.core.result.Outcome
 import com.socialreset.app.core.time.FakeTimeSource
 import com.socialreset.app.crypto.B64
 import com.socialreset.app.crypto.InMemorySignatureService
-import com.socialreset.app.data.db.entities.UnlockWindowEntity
 import com.socialreset.app.data.repository.PeerRepository
 import com.socialreset.app.data.repository.SessionRepository
-import com.socialreset.app.enforcement.UnlockWindowManager
+import com.socialreset.app.passes.Pass
+import com.socialreset.app.passes.PassManager
+import com.socialreset.app.passes.PassSource
+import com.socialreset.app.testing.testAuth
 import com.socialreset.app.network.ApiClient
 import com.socialreset.app.network.RelayEvent
 import com.socialreset.app.network.ResetRelayApi
-import com.socialreset.app.network.WebSocketClient
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,7 +50,7 @@ class ResetCoordinatorTest {
     fun requestResetStoresWaitingSessionAndRelaysRequest() = runTest {
         val relay = FakeRelayApi(time)
         val peerRepository = mockk<PeerRepository>()
-        val sessionRepository = mockk<SessionRepository>()
+        val sessionRepository = mockk<SessionRepository> { every { observeOpen() } returns emptyFlow() }
         coEvery { peerRepository.byId("peer") } returns peer
         coEvery { sessionRepository.upsert(any()) } just runs
 
@@ -77,22 +78,19 @@ class ResetCoordinatorTest {
         var stored = session(state = ResetState.WAITING_FOR_PEER)
         val relay = FakeRelayApi(time)
         val peerRepository = mockk<PeerRepository>()
-        val sessionRepository = mockk<SessionRepository>()
-        val unlockWindowManager = mockk<UnlockWindowManager>()
+        val sessionRepository = mockk<SessionRepository> { every { observeOpen() } returns emptyFlow() }
+        val passManager = mockk<PassManager>()
         coEvery { peerRepository.byId("peer") } returns peer
         coEvery { sessionRepository.byId("session-1") } answers { stored }
         coEvery { sessionRepository.upsert(any()) } answers { stored = firstArg() }
-        coEvery { unlockWindowManager.hasConsumed("grant-1") } returns false
-        coEvery { unlockWindowManager.redeem(any()) } returns Outcome.Ok(
-            UnlockWindowEntity(
+        coEvery { passManager.hasConsumed("grant-1") } returns false
+        coEvery { passManager.redeem(any()) } returns Outcome.Ok(
+            Pass(
+                id = "pass-1",
                 packageName = "com.example.social",
-                policyId = "policy-1",
-                grantId = "grant-1",
-                sessionId = "session-1",
-                issuedAtWallSeconds = time.wallClockSeconds(),
-                expiresAtWallSeconds = time.wallClockSeconds() + 600,
-                expiresAtElapsedMillis = 600_000,
-                bootId = "boot",
+                source = PassSource.PEER,
+                issuedAt = time.wallClockSeconds(),
+                expiresAt = time.wallClockSeconds() + 600,
             )
         )
 
@@ -100,7 +98,7 @@ class ResetCoordinatorTest {
             relay = relay,
             peerRepository = peerRepository,
             sessionRepository = sessionRepository,
-            unlockWindowManager = unlockWindowManager,
+            passManager = passManager,
         )
 
         val accepted = RelayEvent.signed(
@@ -143,26 +141,24 @@ class ResetCoordinatorTest {
         val result = coordinator.handleInbound(grantEvent)
 
         assertEquals(ResetState.UNLOCK_ACTIVE, (result as Outcome.Ok).value.state)
-        coVerify { unlockWindowManager.redeem(match { it.grantId == "grant-1" }) }
+        coVerify { passManager.redeem(match { it.grantId == "grant-1" }) }
     }
 
     private fun coordinator(
         relay: ResetRelayApi,
         peerRepository: PeerRepository,
         sessionRepository: SessionRepository,
-        unlockWindowManager: UnlockWindowManager = mockk(relaxed = true),
+        passManager: PassManager = mockk(relaxed = true),
     ): ResetCoordinator =
         ResetCoordinator(
             localDeviceId = { "local" },
             signer = localSigner,
-            accessTokenProvider = { "token" },
+            auth = testAuth(time),
             relayApi = relay,
-            webSocketClient = mockk(relaxed = true),
             peerRepository = peerRepository,
             sessionRepository = sessionRepository,
-            unlockWindowManager = unlockWindowManager,
+            passManager = passManager,
             timeSource = time,
-            appScope = TestScope(),
             sessionIdFactory = { "session-1" },
             eventIdFactory = { "grant-1" },
         )

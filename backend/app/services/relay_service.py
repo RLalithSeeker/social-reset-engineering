@@ -4,11 +4,13 @@ import threading
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, select, update
 
 from app.config import get_settings
+from app.db import get_engine
 from app.logging import redact_device
 from app.models import RelayedEvent, ResetSession
+from app.services.pairing_service import are_paired
 
 logger = logging.getLogger("socialreset")
 
@@ -34,7 +36,14 @@ def create_reset_session(
         select(ResetSession).where(ResetSession.request_id == request_id)
     ).first()
     if existing:
+        if (existing.requester_device_id, existing.peer_device_id) != (requester_device_id, peer_device_id):
+            raise HTTPException(status_code=409, detail="requestId already used")
         return existing
+
+    if not are_paired(session, requester_device_id, peer_device_id):
+        raise HTTPException(status_code=403, detail="devices are not paired")
+    if get_reset_session(session, session_id) is not None:
+        raise HTTPException(status_code=409, detail="sessionId already used")
 
     settings = get_settings()
     ttl = ttl_seconds or settings.reset_session_ttl_seconds
@@ -97,6 +106,7 @@ def relay_event(
     db_session: Session,
     *,
     reset: ResetSession,
+    authenticated_device_id: str,
     payload: dict,
     raw_bytes: bytes,
 ) -> RelayedEvent:
@@ -111,15 +121,19 @@ def relay_event(
     participants = {reset.requester_device_id, reset.peer_device_id}
     sender = payload["senderDeviceId"]
     recipient = payload["recipientDeviceId"]
+    if sender != authenticated_device_id:
+        raise HTTPException(status_code=403, detail="senderDeviceId does not match authenticated device")
     if sender not in participants:
         raise HTTPException(status_code=403, detail="sender is not a participant")
-    if recipient not in participants:
-        raise HTTPException(status_code=403, detail="recipient is not a participant")
+    if recipient not in participants or recipient == sender:
+        raise HTTPException(status_code=403, detail="recipient is not the other participant")
 
     existing = db_session.exec(
         select(RelayedEvent).where(RelayedEvent.event_id == payload["eventId"])
     ).first()
     if existing:
+        if existing.raw_payload != raw_bytes:
+            raise HTTPException(status_code=409, detail="eventId already used")
         logger.warning(
             "relay_duplicate event=%s sender=%s session=%s",
             payload["eventId"][:8],
@@ -157,6 +171,45 @@ def relay_event(
 # The server relays the client's exact bytes: it never re-serializes or
 # inspects signatures. Fan-out publishes the raw body to every live
 # subscriber connection of the recipient device via a per-connection outbox.
+#
+# A phone that lost signal leaves a socket that still accepts sends, so sending is
+# only an attempt. An event counts as delivered once the client says anything
+# afterwards or closes cleanly; MAX_DELIVERY_ATTEMPTS bounds repeats otherwise.
+
+MAX_DELIVERY_ATTEMPTS = 3
+
+OutboxItem = tuple[int, bytes]
+
+
+def undelivered_events(device_id: str) -> list[OutboxItem]:
+    with Session(get_engine()) as session:
+        rows = session.exec(
+            select(RelayedEvent.id, RelayedEvent.raw_payload)
+            .where(
+                RelayedEvent.recipient_device_id == device_id,
+                RelayedEvent.delivered_at.is_(None),
+                RelayedEvent.delivery_attempts < MAX_DELIVERY_ATTEMPTS,
+                RelayedEvent.expires_at > _now(),
+            )
+            .order_by(RelayedEvent.id)
+        ).all()
+        return [(row_id, raw) for row_id, raw in rows]
+
+
+def record_attempt(row_id: int) -> None:
+    _update_events([row_id], delivery_attempts=RelayedEvent.delivery_attempts + 1)
+
+
+def confirm_delivered(row_ids: list[int]) -> None:
+    if row_ids:
+        _update_events(row_ids, delivered_at=_now())
+
+
+def _update_events(row_ids: list[int], **values) -> None:
+    with Session(get_engine()) as session:
+        session.exec(update(RelayedEvent).where(RelayedEvent.id.in_(row_ids)).values(**values))
+        session.commit()
+
 
 class _WsFanout:
     def __init__(self) -> None:
@@ -181,11 +234,11 @@ class _WsFanout:
         with self._lock:
             return len(self._subscribers.get(device_id, set()))
 
-    async def publish(self, device_id: str, raw_bytes: bytes) -> int:
+    async def publish(self, device_id: str, item: OutboxItem) -> int:
         with self._lock:
             targets = list(self._subscribers.get(device_id, set()))
         for outbox in targets:
-            outbox.put_nowait(raw_bytes)
+            outbox.put_nowait(item)
         return len(targets)
 
 

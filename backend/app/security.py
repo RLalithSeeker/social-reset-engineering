@@ -1,14 +1,20 @@
+import base64
+import binascii
+import json
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
 import jwt
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.hashes import SHA256
+from cryptography.hazmat.primitives.serialization import load_der_public_key
 from fastapi import HTTPException, Request
 from sqlmodel import Session, select
 
 from app.config import get_settings
 from app.db import get_engine
-from app.logging import redact_device
 from app.models import Device
 
 JWTAuthError = jwt.PyJWTError
@@ -55,6 +61,41 @@ def require_device(request: Request):
     return device
 
 
+# ---------------- Proof of key ownership ----------------
+
+REGISTER_MAX_SKEW_SECONDS = 600
+
+
+def _b64url(value: str) -> bytes:
+    return base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
+
+
+def registration_message(device_id: str, public_key: str, timestamp: int) -> bytes:
+    """The phone's CanonicalJson of the same fields: sorted keys, no spaces, raw UTF-8."""
+    fields = {
+        "kind": "REGISTER",
+        "v": 1,
+        "deviceId": device_id,
+        "signingPublicKey": public_key,
+        "timestamp": timestamp,
+    }
+    return json.dumps(fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def owns_key(device_id: str, public_key: str, timestamp: int, signature: str) -> bool:
+    """True if the caller holds the private half of public_key. A device id and its public key are not secret."""
+    if abs(time.time() - timestamp) > REGISTER_MAX_SKEW_SECONDS:
+        return False
+    try:
+        key = load_der_public_key(_b64url(public_key))
+        if not isinstance(key, ec.EllipticCurvePublicKey):
+            return False
+        key.verify(_b64url(signature), registration_message(device_id, public_key, timestamp), ec.ECDSA(SHA256()))
+    except (ValueError, binascii.Error, InvalidSignature, UnsupportedAlgorithm):
+        return False
+    return True
+
+
 # ---------------- Rate limiter ----------------
 
 @dataclass
@@ -77,6 +118,18 @@ class _Bucket:
 
 class RateLimiter:
     _buckets: dict = defaultdict(dict)
+    _next_sweep: float = 0.0
+
+    @classmethod
+    def _sweep(cls) -> None:
+        """Drop buckets nobody used within their window; every new device id makes some."""
+        now = time.monotonic()
+        if now < cls._next_sweep:
+            return
+        cls._next_sweep = now + 60
+        for key, buckets in list(cls._buckets.items()):
+            if all(not b.timestamps or b.timestamps[-1] < now - b.refill_seconds for b in buckets.values()):
+                del cls._buckets[key]
 
     @classmethod
     def _bucket(cls, key: str, capacity: int, window: float) -> _Bucket:
@@ -88,10 +141,12 @@ class RateLimiter:
 
     @classmethod
     def check(cls, key: str, capacity: int, window: float) -> bool:
+        cls._sweep()
         return cls._bucket(key, capacity, window).allow()
 
 
 def enforce_rate_limit(device_id: str | None, route: str, capacity: int, window: float) -> None:
-    key = f"{route}:{redact_device(device_id or 'anon')}"
+    # The full id: a shortened one would let a look-alike id drain someone else's bucket.
+    key = f"{route}:{device_id or 'anon'}"
     if not RateLimiter.check(key, capacity, window):
         raise HTTPException(status_code=429, detail="rate limit exceeded")

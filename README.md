@@ -1,100 +1,77 @@
 # Social Reset
 
-> Break automatic social-media scrolling by turning a block into a short,
-> trusted human connection — then granting only a temporary,
-> automatically re-locking unlock.
+An Android app that closes the apps you want less of, and asks you why before it opens them again.
 
+You set a daily limit or closed hours. When time is up, the **Keeper**, a furry padlock with a
+striped tail, sits down on the app. Tell it what you need. A real reason gets a short **Pass**,
+an urge gets a **Hold**, and a paired friend can open the app for you. Every Pass ends by itself.
+
+## What it does
+
+- **Limits and schedules.** Minutes per day for an app, or hours when a group of apps is closed.
+- **Check-in.** Say why you want in. The Keeper offers some minutes, asks back, or holds.
+- **Keeper.** Eight personalities, five levels of strictness, and your own instructions and goals.
+- **Focus.** Timed sessions and Pomodoro rounds with chosen apps closed.
+- **People.** Pair with someone by QR code. They can vouch for you when an app is closed.
+- **Insights.** Screen time by day and app, check-ins, kept days and a weekly recap.
+- **Emergency.** Always available: opens everything for 30 minutes up to a day, no questions asked.
+
+## Who decides
+
+The phone does. That rule shapes the whole design:
+
+- Rules, screen time and the decision to block stay on the phone and work offline.
+- The Keeper's AI only labels your reason and writes the words. A fixed table on the phone
+  ([`KeeperPolicy.kt`](android/app/src/main/java/com/socialreset/app/keeper/KeeperPolicy.kt))
+  turns the label into a Pass, a question or a Hold.
+- The AI is off until you allow it. Without it, a [small trained sorter](training/README.md)
+  on the phone reads the reason, in English and Hinglish, and the Keeper answers in simpler words.
+- A friend's Pass is signed on their phone and checked on yours. The server passes it along and
+  cannot make one.
+
+If you turn the AI on, your messages to the Keeper (check-ins and talks), the name of the closed
+app, your instructions, goals and approved notes go through the relay to [Groq](https://groq.com). Screen time does not.
+
+## Build and run
+
+Needs JDK 17 or newer, the Android SDK (API 35), and Python 3.11 or newer.
+
+```powershell
+# App: tests and a debug APK
+android\gradlew -p android :app:testDebugUnitTest :app:assembleDebug
+
+# Relay: only needed for pairing and AI answers
+python -m venv backend\.venv
+backend\.venv\Scripts\pip install -r backend\requirements.txt
+$env:SR_SERVER_SECRET = "<a long random string>"
+backend\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8099
+
+# Relay tests
+backend\.venv\Scripts\python -m pytest backend -q
 ```
-blocked app → local intervention → Social Reset → trusted peer
-           → authenticated session → short-lived unlock → automatic relock
-```
 
-## Why this exists
+The debug app looks for the relay at `http://localhost:8099`. Run `adb reverse tcp:8099 tcp:8099`
+once per connection, and an emulator or a phone on a cable reaches the one on your computer. Release builds point at `https://relay.invalid` until you set your own relay in
+[`android/app/build.gradle.kts`](android/app/build.gradle.kts). `GROQ_API_KEY` is optional.
 
-People open distracting apps on autopilot — not a choice, a habit loop.
-Blockers and timers remove access but offer nothing meaningful in the
-moment the habit fires. Social Reset replaces the loop with connection:
-when a blocked app opens during a focus window, the phone intervenes
-locally and offers a short, verified interaction with a trusted person.
-On success the device earns a brief unlock; the app re-blocks on expiry.
+The camera is asked for only to scan a pairing code; its pictures stay on the phone, and a link works
+without it. On the phone, the app asks for usage access (to count minutes) and the accessibility service (to
+notice when a limited app opens). It reads the name of the app in front, not what is on the screen.
 
-## Key ideas
-
-- **Local-first enforcement** — the device decides; no server ever sends
-  an `ALLOW_APP` command. Blocking works fully offline.
-- **Relay, not authority** — the backend coordinates sessions and relays
-  signed events; it cannot grant access.
-- **Cryptographic trust** — paired devices authenticate each other;
-  unlock grants are signed, single-session, short-lived, and replay-safe.
-- **Fail closed** — bad signature, expiry, replay, revoked peer, or no
-  network means the device stays blocked.
-- **AI subordinate** — on-device behavior signals detect repeated opens;
-  AI never controls the unlock decision.
-- **Private by design** — block rules stay on-device; no call audio; no
-  unnecessary content collection.
-
-## How it works
-
-1. **Focus schedule** — the user picks distracting apps and focus windows.
-2. **Pair once** — two devices exchange public keys (QR/code), confirm a
-   short authentication string, and persist the peer.
-3. **Detect** — when a target app comes to the foreground, local rules
-   decide: allow, add friction, or require a Social Reset.
-4. **Reset** — the requester asks their peer; the peer accepts; both
-   devices exchange signed session events; a valid completion mints a
-   short-lived unlock grant bound to that session.
-5. **Re-lock** — the grant expires automatically and blocking resumes.
-
-Full protocol and state machine:
-[`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md) ·
-one-page brief:
-[`docs/PROJECT_DESCRIPTION.md`](docs/PROJECT_DESCRIPTION.md).
-
-## Tech stack
-
-**Android** (`android/`, `com.socialreset.app`) — Kotlin · Jetpack Compose
-+ Material 3 · Room (KSP) · Coroutines/Flow · AccessibilityService +
-overlay intervention UI · Android Keystore + Tink (ECDH/HKDF pairing,
-signed events) · OkHttp + WebSocket · WorkManager.
-
-**Backend** (`backend/`, relay/coordinator) — FastAPI · SQLite via
-SQLModel · Pydantic validation · PyJWT device identities · WebSocket
-session relay · pytest suite.
-
-## Project layout
+## Layout
 
 | Path | Contents |
 |---|---|
-| `android/` | Native app (single `:app` module) |
-| `backend/` | Relay server |
-| `docs/` | Overview, project description, handoff, traps |
+| `android/` | The app: Kotlin, Jetpack Compose, Room |
+| `backend/` | The relay: FastAPI, SQLite ([its README](backend/README.md)) |
+| `training/` | The sorter that reads reasons on the phone, and its test sentences |
+| `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [state of the work](docs/STATUS.md), [traps](docs/04_TRAPS.md) |
 
-## Getting started
+## Known limits
 
-```powershell
-# Android unit tests
-gradle -p android :app:testDebugUnitTest
-
-# Debug APK
-gradle -p android :app:assembleDebug
-
-# Backend suite
-python -m pytest backend -q
-```
-
-The debug build points at the emulator host loopback
-(`http://10.0.2.2:8099`; cleartext is debug-only). Copy `.env.example`
-patterns as needed — never commit real credentials.
-
-## Status
-
-Two-device flow verified on emulators (pair → request → accept → grant →
-timed unlock → re-lock, live WebSockets); local enforcement verified
-against a real app launch; backend relay covered by tests. In progress:
-pairing UX polish, release APK, and on-device failure-mode passes
-(reboot, network loss, peer revocation, replay, permission denial).
-
-## What it is not
-
-Not a medical diagnosis, not bypass-proof, and behavior varies across
-OEM skins and Android permission models.
+- It helps someone who wants help. Anyone can turn off the accessibility service or uninstall it.
+- Setting the phone's date forward starts a new day for daily limits.
+- An app that keeps playing in picture-in-picture is not noticed until it is opened again.
+- Android may deliver a request from a friend late while the phone is asleep.
+- Tested on one phone (Nothing Phone 2a, Android 17) and an Android 16 emulator, not on other makers' phones.
+- Not a medical product.

@@ -32,4 +32,5 @@ enum class RejectionReason {
     MALFORMED,
     UNSUPPORTED_VERSION,
     UNVERIFIED,
+    NETWORK,
 }

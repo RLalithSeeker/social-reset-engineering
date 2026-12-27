@@ -1,0 +1,443 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Shared -->
+    <string name="b_join_and">%1$s and %2$s</string>
+    <string name="b_join_more">%1$s and %2$d more</string>
+    <string name="b_comma">%1$s, %2$s</string>
+    <string name="b_quote">“%1$s”</string>
+    <string name="b_sentence">%1$s.</string>
+    <string name="b_dates">%1$s to %2$s</string>
+    <string name="b_today">Today</string>
+    <string name="b_back">Back</string>
+    <string name="b_cancel">Cancel</string>
+    <string name="b_done">Done</string>
+    <string name="b_save">Save</string>
+    <string name="b_fix_it">Fix it</string>
+    <string name="b_try_again">Try again</string>
+    <string name="b_not_now">Not now</string>
+    <string name="b_keep_it">Keep it</string>
+    <string name="b_loading">Loading</string>
+    <string name="b_name">Name</string>
+    <string name="b_off">Off</string>
+    <string name="b_no_reading">No reading</string>
+    <string name="b_save_failed">That was not saved.</string>
+    <string name="b_save_failed_text">Your changes are still here. Try again.</string>
+    <string name="b_min">%1$d min</string>
+
+    <!-- Limits -->
+    <string name="b_limits">Limits</string>
+    <string name="b_limits_add">Add limit or schedule</string>
+    <string name="b_limits_add_title">Add a rule</string>
+    <string name="b_limits_daily">Daily limits</string>
+    <string name="b_limits_schedules">Schedules</string>
+    <string name="b_limit">Daily limit</string>
+    <string name="b_limits_add_limit_detail">Minutes per day, then the Keeper steps in.</string>
+    <string name="b_schedule">Schedule</string>
+    <string name="b_limits_add_schedule_detail">Closed between two times.</string>
+    <string name="b_limits_broken">Limits are not working.</string>
+    <string name="b_limits_broken_usage">Social Reset lost Usage access.</string>
+    <string name="b_limits_broken_accessibility">Social Reset lost Accessibility access.</string>
+    <string name="b_limits_empty_picture">The Keeper, holding an empty block</string>
+    <string name="b_limits_empty_title">Nothing is limited yet.</string>
+    <string name="b_limits_empty_text">Pick the one app you open without deciding to. Start there.</string>
+    <string name="b_limits_closing_none">Nothing is closed right now.</string>
+    <plurals name="b_limits_closing">
+        <item quantity="one">%1$d rule is keeping apps closed.</item>
+        <item quantity="other">%1$d rules are keeping apps closed.</item>
+    </plurals>
+    <string name="b_limits_new_limit">New daily limit</string>
+    <string name="b_limits_new_schedule">New schedule</string>
+    <string name="b_not_enforced">Not closed, protection is off</string>
+    <string name="b_limit_not_today">Not today. %1$s</string>
+    <string name="b_limit_always_closed">Closed all day</string>
+    <string name="b_limit_used_up">Used up. Opens at midnight</string>
+    <string name="b_limit_some_used_up">%1$d of %2$d apps used up</string>
+    <string name="b_limit_counting">%1$d of %2$d min</string>
+    <string name="b_limit_counting_shared">%1$d of %2$d min, shared</string>
+    <string name="b_limit_counting_each">%1$d of %2$d min, most used app</string>
+    <string name="b_open_until">Open until %1$s</string>
+    <string name="b_window">%1$s to %2$s</string>
+    <string name="b_window_same_day">Closed for %1$s. Ends the same day at %2$s.</string>
+    <string name="b_window_next_day">Closed for %1$s. Ends the next day at %2$s.</string>
+    <string name="b_schedule_on">On now, ends %1$s</string>
+    <string name="b_schedule_starts_in">Starts in %1$s</string>
+    <string name="b_schedule_next">Next on %1$s</string>
+    <string name="b_days_every">every day</string>
+    <string name="b_days_range">%1$s to %2$s</string>
+
+    <!-- Limit and schedule editor -->
+    <string name="b_limit_set">Set %1$s a day</string>
+    <string name="b_limit_set_closed">Close it all day</string>
+    <string name="b_limit_a_day">%1$s a day</string>
+    <string name="b_limit_usual">Your usual, %1$s</string>
+    <string name="b_limit_chip_long">Over 3 hours</string>
+    <string name="b_limit_save">Save limit</string>
+    <string name="b_schedule_save">Save schedule</string>
+    <string name="b_limit_delete">Delete limit</string>
+    <string name="b_schedule_delete">Delete schedule</string>
+    <string name="b_limit_delete_title">Delete this limit?</string>
+    <string name="b_schedule_delete_title">Delete this schedule?</string>
+    <string name="b_limit_delete_text">Its apps stay open all day unless another rule closes them.</string>
+    <string name="b_schedule_delete_text">Its apps stay open at that time unless another rule closes them.</string>
+    <string name="b_name_placeholder">Named after its apps if empty</string>
+    <string name="b_minutes_a_day">Minutes a day</string>
+    <string name="b_limit_chip_closed">Always closed</string>
+    <string name="b_apps_title">Apps</string>
+    <string name="b_apps_add">Add apps</string>
+    <string name="b_app_remove">Remove %1$s</string>
+    <string name="b_pick_app">Pick at least one app.</string>
+    <string name="b_pick_day">Pick at least one day.</string>
+    <string name="b_limit_share">Share one total</string>
+    <string name="b_limit_share_on">%1$d min for all %2$d together</string>
+    <string name="b_limit_share_off">%1$d min for each app</string>
+    <string name="b_days">Days</string>
+    <string name="b_days_start">Days it starts</string>
+    <string name="b_schedule_between">Closed between</string>
+    <string name="b_schedule_starts">Starts</string>
+    <string name="b_schedule_ends">Ends</string>
+    <string name="b_schedule_same">Start and end are the same. Move one of them.</string>
+    <string name="b_schedule_change_time">Change the time</string>
+    <string name="b_schedule_set_time">Set time</string>
+
+    <!-- App picker -->
+    <string name="b_picker_title">Choose apps</string>
+    <string name="b_picker_none">Pick at least one app</string>
+    <string name="b_picker_search">Search apps</string>
+    <string name="b_picker_loading">Loading apps</string>
+    <string name="b_picker_failed">Could not list your apps.</string>
+    <string name="b_picker_empty">No apps found on this phone.</string>
+    <string name="b_picker_no_match">No app called “%1$s” on this phone.</string>
+    <string name="b_picker_clear">Clear search</string>
+    <string name="b_picker_average">%1$s a day last week</string>
+    <string name="b_picker_always_open">Always open</string>
+    <string name="b_picker_always_open_text">Phone, your home screen and Settings can never be closed. You can always call, and always take your permissions back.</string>
+
+    <!-- People -->
+    <string name="b_people">People</string>
+    <string name="b_people_offline">You are offline.</string>
+    <string name="b_people_offline_text">Requests will arrive when you are back.</string>
+    <string name="b_people_offline_totals">These totals are from %1$s.</string>
+    <string name="b_an_app">an app</string>
+    <string name="b_the_app">The app</string>
+    <string name="b_request_title">%1$s wants %2$s back for a bit.</string>
+    <string name="b_request_answer">Answer %1$s</string>
+    <string name="b_people_this_week">This week, Monday to today</string>
+    <string name="b_people_you">You</string>
+    <string name="b_people_me_failed">Could not read your own week.</string>
+    <string name="b_people_not_sharing">%1$s does not share totals. They can still vouch for you.</string>
+    <string name="b_people_nothing_yet">No totals yet this week.</string>
+    <string name="b_people_last_update">Last update %1$s</string>
+    <string name="b_people_strand_help">The tail is focus time. The longest one this week fills the line.</string>
+    <string name="b_people_share">Share my weekly totals</string>
+    <string name="b_people_share_detail">Focus time, sessions, Holds, Passes and kept days. Never apps or screen time.</string>
+    <string name="b_people_totals">%1$s, %2$s. %3$s, %4$s.</string>
+    <string name="b_person_open">See pairing details</string>
+    <string name="b_person_paired_on">Paired on %1$s</string>
+    <string name="b_person_phrase">Your shared words: %1$s</string>
+    <string name="b_person_remove">Remove %1$s</string>
+    <string name="b_person_remove_title">Remove %1$s?</string>
+    <string name="b_person_remove_text">You can no longer ask each other. To pair again, one of you shows a new code.</string>
+    <string name="b_person_keep">Keep %1$s</string>
+    <string name="b_person_removed">%1$s is removed.</string>
+    <string name="b_people_empty_picture">The Keeper, waving at an empty place</string>
+    <string name="b_people_empty_title">Nobody holds the other end yet.</string>
+    <string name="b_people_empty_text">Pair with someone you would listen to. When an app is closed, they can vouch for you.</string>
+    <string name="b_people_empty_privacy">They never see which apps you use, or for how long. Only the app you ask about.</string>
+
+    <!-- Pairing -->
+    <string name="b_pair_title">Pair with someone</string>
+    <string name="b_pair_show_mine">Show my code</string>
+    <string name="b_pair_enter_theirs">Scan their code</string>
+    <string name="b_pair_name_text">The other person sees this name.</string>
+    <string name="b_pair_name">Your name</string>
+    <string name="b_pair_name_save">Save name</string>
+    <string name="b_pair_show_text">Let the other person scan this in Social Reset, or with their phone’s camera.</string>
+    <string name="b_pair_qr">Pairing code to scan</string>
+    <string name="b_pair_works_for">Works for %1$s</string>
+    <string name="b_pair_share">Share as a link</string>
+    <string name="b_pair_scanned">They scanned it</string>
+    <string name="b_pair_type_instead">I have their code</string>
+    <string name="b_pair_enter_text">Paste the link they sent you.</string>
+    <string name="b_pair_scan_text">Point the camera at the code on their phone. Or paste the link they sent you.</string>
+    <string name="b_pair_camera">Use the camera</string>
+    <string name="b_pair_camera_picture">Camera picture. The code is read by itself.</string>
+    <string name="b_pair_done">You and %1$s are paired.</string>
+    <string name="b_pair_done_text">Once they have tapped “They match” too, you can ask each other for a few more minutes.</string>
+    <string name="b_pair_enter_label">Their code</string>
+    <string name="b_pair_paste">Paste</string>
+    <string name="b_pair_use_code">Use this code</string>
+    <string name="b_pair_ask_title">Pair with the person who sent this?</string>
+    <string name="b_pair_ask_text">You will be able to ask each other for a few more minutes. You check that it is them next.</string>
+    <string name="b_pair_ask_yes">Pair</string>
+    <string name="b_pair_check_title">Check it is them</string>
+    <string name="b_pair_check_text">Read these out loud. Both phones must show the same.</string>
+    <string name="b_pair_check_question">Is %1$s’s the same?</string>
+    <string name="b_pair_match">They match</string>
+    <string name="b_pair_differ">They are different</string>
+    <string name="b_pair_different_title">Not paired</string>
+    <string name="b_pair_different">The words were different.</string>
+    <string name="b_pair_different_text">Someone may be in between. Nothing was saved.</string>
+    <string name="b_pair_different_next">Try again side by side.</string>
+    <string name="b_pair_new_code">Make a new code</string>
+    <string name="b_pair_offline">No connection.</string>
+    <string name="b_pair_offline_text">Pairing needs the internet on both phones. Try again when you are back.</string>
+    <string name="b_pair_ended">That code has ended.</string>
+    <string name="b_pair_ended_text">Codes last 5 minutes so nobody can use an old one.</string>
+    <string name="b_pair_unknown">That code is not known.</string>
+    <string name="b_pair_unknown_text">Check it with them, or ask for a new one.</string>
+    <string name="b_pair_used">That code was used already.</string>
+    <string name="b_pair_used_text">Each code pairs two phones once. Ask for a new one.</string>
+    <string name="b_pair_not_joined">They have not joined yet.</string>
+    <string name="b_pair_not_joined_text">Ask them to open the code on their phone, then tap again.</string>
+    <string name="b_pair_too_many">Too many tries.</string>
+    <string name="b_pair_too_many_text">Wait a minute, then try again.</string>
+    <string name="b_pair_own">That is your own code.</string>
+    <string name="b_pair_own_text">Open it on the other person’s phone.</string>
+    <string name="b_pair_not_a_code">That is not a pairing code.</string>
+    <string name="b_pair_not_a_code_text">Copy the whole code or link they sent you.</string>
+    <string name="b_pair_key_changed">This person’s phone looks different.</string>
+    <string name="b_pair_key_changed_text">Their key changed since you paired. Remove them first, then pair again side by side.</string>
+    <string name="b_pair_server">The server did not answer.</string>
+    <string name="b_pair_server_text">Nothing was saved. Try again in a moment.</string>
+
+    <!-- Request -->
+    <string name="b_request_vouched">You vouched for %1$s.</string>
+    <string name="b_request_vouched_text">%1$s is open on their phone for %2$d minutes. It closes by itself.</string>
+    <string name="b_request_ended_at">This request ended at %1$s.</string>
+    <string name="b_request_ended">This request has ended.</string>
+    <string name="b_request_ended_text">There is nothing to answer. They can ask again.</string>
+    <string name="b_request_asked">Asked at %1$s. The request ends in %2$s.</string>
+    <string name="b_request_unreachable">Could not reach %1$s.</string>
+    <string name="b_request_unreachable_text">Your answer was not sent. Try again.</string>
+    <string name="b_request_vouch">Vouch for %1$d minutes</string>
+    <string name="b_request_told">%1$s is told either way. You can call them first.</string>
+
+    <!-- Keeper -->
+    <string name="b_keeper">Keeper</string>
+    <string name="b_keeper_rename">Rename Keeper</string>
+    <string name="b_keeper_name_help">Up to %1$d letters.</string>
+    <string name="b_keeper_name_save">Save name</string>
+    <string name="b_keeper_talk">Talk to %1$s</string>
+    <string name="b_keeper_speaks">How it speaks</string>
+    <string name="b_keeper_strict">How strict: %1$s</string>
+    <string name="b_keeper_strict_text">Up to %1$d min at a time, %2$s a day. A Hold lasts %3$d min.</string>
+    <string name="b_gentle">Gentle</string>
+    <string name="b_blunt">Blunt</string>
+    <string name="b_playful">Playful</string>
+    <string name="b_witty">Witty</string>
+    <string name="b_encouraging">Encouraging</string>
+    <string name="b_reflective">Reflective</string>
+    <string name="b_skeptical">Skeptical</string>
+    <string name="b_concise">Concise</string>
+    <string name="b_gentle_sample">What do you need it for?</string>
+    <string name="b_blunt_sample">Why now?</string>
+    <string name="b_playful_sample">What are we up to?</string>
+    <string name="b_witty_sample">Is this errand or orbit?</string>
+    <string name="b_encouraging_sample">You have done well today. What do you need?</string>
+    <string name="b_reflective_sample">What were you doing just before this?</string>
+    <string name="b_skeptical_sample">What exactly, and how long?</string>
+    <string name="b_concise_sample">What for?</string>
+    <string name="b_instructions">Instructions</string>
+    <string name="b_instructions_empty">How it should talk to you</string>
+    <string name="b_goals">Goals</string>
+    <string name="b_goals_empty">What you are working towards</string>
+    <string name="b_instructions_title">Instructions and goals</string>
+    <string name="b_instructions_label">How should Keeper talk to you?</string>
+    <string name="b_goals_label">What are you working towards?</string>
+    <string name="b_instructions_privacy">Your Keeper uses these on this phone. Only if you allow AI answers, they also go through our server to Groq, an AI service.</string>
+    <string name="b_memory">Memory</string>
+    <string name="b_memory_none">Nothing remembered yet</string>
+    <string name="b_memory_text">%1$s remembers only what you approve.</string>
+    <string name="b_memory_approved">Approved %1$s</string>
+    <string name="b_memory_delete">Delete “%1$s”</string>
+    <string name="b_memory_forget">Forget everything</string>
+    <string name="b_memory_forget_title">Forget everything?</string>
+    <string name="b_memory_forget_text">All notes are deleted from this phone. This cannot be undone.</string>
+    <string name="b_memory_keep">Keep the notes</string>
+    <string name="b_memory_empty_title">Nothing yet.</string>
+    <string name="b_memory_empty_text">When something seems worth keeping, %1$s asks first.</string>
+
+    <!-- Talk -->
+    <string name="b_talk">Talk</string>
+    <string name="b_talk_note">Just talking. Nothing here opens an app.</string>
+    <string name="b_talk_empty_title">What is on your mind?</string>
+    <string name="b_talk_starter_1">I keep reaching for my phone</string>
+    <string name="b_talk_starter_2">Help me plan tonight</string>
+    <string name="b_talk_starter_3">I had a good day</string>
+    <string name="b_talk_placeholder">Say anything</string>
+    <string name="b_talk_clear">Clear</string>
+    <string name="b_talk_clear_title">Clear this talk?</string>
+    <string name="b_talk_clear_text">The messages are gone after this. Your notes in Memory stay.</string>
+    <string name="b_talk_offline">No connection.</string>
+    <string name="b_talk_offline_text">%1$s answers from this phone, with shorter words.</string>
+    <string name="b_talk_call_emergency">Call emergency services</string>
+    <string name="b_talk_call_someone">Call someone you trust</string>
+
+    <!-- Insights -->
+    <string name="b_insights">Insights</string>
+    <string name="b_week">Week</string>
+    <string name="b_month">Month</string>
+    <string name="b_week_before">Week before</string>
+    <string name="b_week_after">Week after</string>
+    <string name="b_month_before">Month before</string>
+    <string name="b_month_after">Month after</string>
+    <string name="b_insights_no_access">Usage access is off, so there is nothing true to show.</string>
+    <string name="b_insights_failed">Could not read your usage.</string>
+    <string name="b_insights_nothing">Android has no numbers for this time.</string>
+    <string name="b_than_last_week">than last week</string>
+    <string name="b_than_month">than in %1$s</string>
+    <string name="b_change_none">About the same per day %1$s.</string>
+    <string name="b_change_less">%1$s less per day %2$s.</string>
+    <string name="b_change_more">%1$s more per day %2$s.</string>
+    <string name="b_not_yet">still to come</string>
+    <string name="b_week_legend">Dotted line: your average, %1$s a day. Striped is limited apps. Tap a day to open it.</string>
+    <string name="b_month_extremes">%1$s was the longest day, %2$s. %3$s was the shortest, %4$s.</string>
+    <string name="b_read_week">Read the week</string>
+    <string name="b_counts_none">No check-ins, Passes or Focus sessions.</string>
+    <string name="b_screen_time">Screen time</string>
+    <string name="b_most_time">more than any other app</string>
+    <string name="b_where_it_went">Where it went</string>
+    <string name="b_removed_app">Removed app</string>
+    <string name="b_too_early_title">Come back tomorrow.</string>
+    <string name="b_too_early_text">One day is not a pattern yet. Your first week will be here on %1$s.</string>
+    <string name="b_day_emergency">Emergency pass for %1$s, from %2$s.</string>
+    <string name="b_day_not_kept">This day did not add to your kept days.</string>
+    <string name="b_day_unprotected">Protection was off for part of the day.</string>
+    <string name="b_no_check_ins">You did not check in.</string>
+    <string name="b_check_ins_count">You checked in %1$s.</string>
+    <string name="b_check_ins_became">That became %1$s and %2$s.</string>
+    <string name="b_check_ins_rest">The rest you left on your own.</string>
+    <string name="b_check_ins_beside">There were %1$s and %2$s.</string>
+
+    <!-- Recap -->
+    <string name="b_recap_title">The week in words</string>
+    <string name="b_recap_week">%1$s</string>
+    <string name="b_recap_so_far">%1$s, so far</string>
+    <string name="b_recap_less_running">less than the same days last week.</string>
+    <string name="b_recap_less">less than the week before.</string>
+    <string name="b_recap_more_running">more than the same days last week.</string>
+    <string name="b_recap_more">more than the week before.</string>
+    <string name="b_recap_same">About the same as the week before.</string>
+    <string name="b_recap_total_running">on your phone so far this week.</string>
+    <string name="b_recap_total">on your phone that week.</string>
+    <string name="b_recap_extremes">%1$s was the longest day, %2$s. %3$s was the shortest, %4$s.</string>
+    <string name="b_recap_cut">You used an Emergency pass on %1$s. The days before it still count.</string>
+    <string name="b_recap_kept">That makes %1$s.</string>
+    <string name="b_recap_kept_streak">That makes %1$s this week, and %2$d in a row.</string>
+    <string name="b_recap_focus">%1$s gave you %2$s of quiet.</string>
+    <string name="b_recap_vouched">Someone vouched for you %1$s.</string>
+    <string name="b_recap_share">Share as text</string>
+    <string name="b_recap_share_help">Only these sentences are shared, never your app list.</string>
+
+    <!-- Onboarding -->
+    <string name="b_onboarding_welcome">Something between you and the scroll.</string>
+    <string name="b_onboarding_welcome_text">Pick the apps that pull. When time is up, the Keeper or a friend asks what you need.</string>
+    <string name="b_onboarding_start">Start</string>
+    <string name="b_onboarding_have_code">I have a pairing code</string>
+    <string name="b_onboarding_apps">Which app do you open without deciding to?</string>
+    <string name="b_onboarding_minutes">How much is enough for one day?</string>
+    <string name="b_onboarding_last_week">Last week: %1$s a day</string>
+    <string name="b_onboarding_after">After that, Keeper asks what you need before it opens again. You can change this any day.</string>
+    <string name="b_onboarding_after_shared">They share this time. After that, Keeper asks what you need before one opens again. You can change this any day.</string>
+    <string name="b_onboarding_set">Set this limit</string>
+    <string name="b_onboarding_permissions">Two switches make it real.</string>
+    <string name="b_onboarding_permissions_text">Android asks you to turn these on yourself. The third is up to you.</string>
+
+    <!-- Permissions -->
+    <string name="b_permissions">Permissions</string>
+    <string name="b_permissions_text">Android asks you to switch these on yourself. You can take them back at any time.</string>
+    <string name="b_permission_usage">Usage access</string>
+    <string name="b_permission_usage_text">To count minutes. It sees app names and times, not what you do inside.</string>
+    <string name="b_permission_accessibility">Accessibility</string>
+    <string name="b_permission_accessibility_text">To notice when a limited app opens. It does not read the screen.</string>
+    <string name="b_permission_notifications">Notifications</string>
+    <string name="b_permission_notifications_text">To tell you when a person answers.</string>
+    <string name="b_permission_allow">Allow</string>
+    <string name="b_permission_allow_named">Allow %1$s</string>
+    <string name="b_permission_on">On</string>
+    <string name="b_permission_held_back">%1$s is still off.</string>
+    <string name="b_permission_held_back_text">If Android is holding it back, open App info, tap the menu and choose Allow restricted settings. Then come back here.</string>
+    <string name="b_permission_app_info">Open App info</string>
+    <string name="b_permissions_missing">Limits will not work until Usage access and Accessibility are on.</string>
+    <string name="b_permissions_finish_without">Finish without protection</string>
+
+    <string-array name="b_strictness_names">
+        <item>Easygoing</item>
+        <item>Relaxed</item>
+        <item>Balanced</item>
+        <item>Firm</item>
+        <item>Very firm</item>
+    </string-array>
+
+    <plurals name="b_apps">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
+    <plurals name="b_picker_use">
+        <item quantity="one">Use this app</item>
+        <item quantity="other">Use these %d apps</item>
+    </plurals>
+    <plurals name="b_focus_sessions">
+        <item quantity="one">%d Focus session</item>
+        <item quantity="other">%d Focus sessions</item>
+    </plurals>
+    <plurals name="b_holds">
+        <item quantity="one">%d Hold</item>
+        <item quantity="other">%d Holds</item>
+    </plurals>
+    <plurals name="b_passes">
+        <item quantity="one">%d Pass</item>
+        <item quantity="other">%d Passes</item>
+    </plurals>
+    <plurals name="b_kept_days">
+        <item quantity="one">%d kept day</item>
+        <item quantity="other">%d kept days</item>
+    </plurals>
+    <plurals name="b_check_ins">
+        <item quantity="one">%d check-in</item>
+        <item quantity="other">%d check-ins</item>
+    </plurals>
+    <plurals name="b_emergency_passes">
+        <item quantity="one">%d Emergency pass</item>
+        <item quantity="other">%d Emergency passes</item>
+    </plurals>
+    <plurals name="b_day_emergencies">
+        <item quantity="one">%d Emergency pass.</item>
+        <item quantity="other">%d Emergency passes.</item>
+    </plurals>
+    <plurals name="b_times">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <plurals name="b_memory_count">
+        <item quantity="one">%d note you approved</item>
+        <item quantity="other">%d notes you approved</item>
+    </plurals>
+    <plurals name="b_onboarding_next">
+        <item quantity="one">Next, with %d app</item>
+        <item quantity="other">Next, with %d apps</item>
+    </plurals>
+    <string name="b_request_picture">The creature of %1$s, holding the app</string>
+    <string name="b_request_picture_vouched">Your Keeper, glad</string>
+    <string name="b_onboarding_asleep">The Keeper, asleep. Tap to wake it.</string>
+    <string name="b_onboarding_awake">The Keeper, awake and waving</string>
+    <string name="b_onboarding_wake">Wake the Keeper</string>
+    <string name="b_permissions_open">The Keeper, its lock still open</string>
+    <string name="b_permissions_shut">The Keeper, its lock closed</string>
+    <string name="b_cloud_title">May an AI help %1$s answer?</string>
+    <string name="b_cloud_short">May an AI from Groq help %1$s answer?</string>
+    <string name="b_cloud_what">What is sent?</string>
+    <string name="b_cloud_sent">If you say yes, this goes through our server to Groq, a third-party AI service: what you type to %1$s with the messages before it since you said yes, the blocked app’s name and why it is closed, your instructions, goals and approved notes, your Keeper’s settings and the hour of the day.</string>
+    <string name="b_cloud_never">Your screen time is never sent to the AI.</string>
+    <string name="b_cloud_without">Everything works without it. %1$s then answers from this phone, in simpler words.</string>
+    <string name="b_cloud_yes">Use the AI</string>
+    <string name="b_cloud_no">Phone only</string>
+    <string name="b_cloud_later">You can change this at any time in the Keeper tab.</string>
+    <string name="b_cloud_switch">AI answers</string>
+    <string name="b_cloud_on">On. Replies come from Groq, through our server.</string>
+    <string name="b_cloud_off">Off. Replies come from this phone only.</string>
+    <string name="b_limit_usual_mark">your usual</string>
+    <string name="b_first_week_day">Day %1$d of 7</string>
+    <string name="b_first_week_text">Every day adds one band. When it is rolled up, your first week is here.</string>
+</resources>

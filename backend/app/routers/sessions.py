@@ -105,12 +105,16 @@ async def relay_event_endpoint(
     relayed = relay_event(
         session,
         reset=reset,
+        authenticated_device_id=device.device_id,
         payload=payload,
         raw_bytes=raw_body,
     )
 
-    # Fan out EXACT raw bytes to the recipient; never re-serialized.
-    delivered = await ws_fanout.publish(relayed.recipient_device_id, raw_body)
+    # Fan out EXACT raw bytes to the recipient; never re-serialized. Nothing suspends
+    # between the commit above and here, so a connecting socket sees the event once.
+    delivered = 0
+    if relayed.delivered_at is None:
+        delivered = await ws_fanout.publish(relayed.recipient_device_id, (relayed.id, relayed.raw_payload))
     logger.info(
         "relay fanned_out=%d recipient=%s", delivered, redact_device(relayed.recipient_device_id)
     )

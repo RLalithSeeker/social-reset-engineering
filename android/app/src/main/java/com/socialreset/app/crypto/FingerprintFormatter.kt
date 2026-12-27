@@ -4,11 +4,11 @@ package com.socialreset.app.crypto
  * Human-verifiable short code, e.g. `BLUE-ORBIT-71-MAPLE`.
  *
  * Both devices show it before pairing is finalised; the users compare out of band. It is
- * derived from the full pairing transcript (both public keys + derived session key) so a
- * man-in-the-middle that swapped a key cannot produce a matching code.
+ * derived from the full pairing transcript: both public keys and the session key.
  *
- * ~11 bits per word + 7 bits of number = about 40 bits of comparison material, which is
- * the point where a human will actually read the whole thing aloud.
+ * It has about 3.3 million values, few enough to search. What stops a man in the middle from
+ * searching for a match is the secret in the invite, which the session key depends on and the
+ * relay never sees. A blind guess stays at one in 3.3 million.
  */
 object FingerprintFormatter {
 

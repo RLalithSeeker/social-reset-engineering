@@ -22,3 +22,16 @@ class BehaviorScorer {
     private fun isLongStableSession(features: BehaviorFeatures): Boolean =
         features.currentSessionSeconds >= 300 && features.opens10m <= 1
 }
+
+/** Habit score of [packageName] from the last day of local events. */
+suspend fun BehaviorRepository.habitScore(packageName: String, nowSeconds: Long): Int =
+    BehaviorScorer().score(
+        FeatureExtractor().extract(
+            events = recentFor(packageName, nowSeconds - 24 * 3600L),
+            packageName = packageName,
+            nowSeconds = nowSeconds,
+            scheduledBlockActive = true,
+            currentSessionSeconds = 0,
+            intentionActive = false,
+        )
+    )

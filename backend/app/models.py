@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -69,3 +70,17 @@ class RelayedEvent(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now)
     expires_at: datetime
     raw_payload: bytes = Field(default=b"")
+    delivered_at: datetime | None = None
+    delivery_attempts: int = 0
+
+
+class ProgressShare(SQLModel, table=True):
+    __tablename__ = "progress_shares"
+    __table_args__ = (UniqueConstraint("sender_device_id", "recipient_device_id"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    sender_device_id: str
+    recipient_device_id: str = Field(index=True)
+    payload_json: str
+    signature: str
+    updated_at: datetime = Field(default_factory=_now)

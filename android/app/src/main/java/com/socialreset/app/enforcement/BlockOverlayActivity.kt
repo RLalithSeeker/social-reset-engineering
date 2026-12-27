@@ -1,142 +1,153 @@
 package com.socialreset.app.enforcement
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import com.socialreset.app.core.model.InterventionLevel
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.socialreset.app.MainActivity
+import com.socialreset.app.SocialResetApp
+import com.socialreset.app.notifications.AppNotifier
+import com.socialreset.app.passes.Pass
+import com.socialreset.app.rules.AppRef
+import com.socialreset.app.ui.block.BlockActions
+import com.socialreset.app.ui.block.BlockRoute
+import com.socialreset.app.ui.block.BlockViewModel
+import com.socialreset.app.ui.shell.UiPrefs
+import com.socialreset.app.ui.theme.SocialResetTheme
 
+/**
+ * Stands in front of a blocked app. Leaving it without a live pass always goes Home: finishing
+ * alone would reveal the app underneath.
+ */
 class BlockOverlayActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val appLabel = intent.getStringExtra(EXTRA_APP_LABEL) ?: "this app"
-        val level = intent.getStringExtra(EXTRA_LEVEL) ?: InterventionLevel.FRICTION.name
-        val rationale = intent.getStringExtra(EXTRA_RATIONALE).orEmpty()
-
-        setContent {
-            MaterialTheme {
-                BlockOverlayScreen(
-                    appLabel = appLabel,
-                    level = level,
-                    rationale = rationale,
-                    onHome = { goHome() },
-                    onClose = { finish() },
-                )
-            }
+    private lateinit var app: AppRef
+    private val viewModel by viewModels<BlockViewModel> {
+        viewModelFactory {
+            initializer { BlockViewModel((application as SocialResetApp).container, UiPrefs.of(application), createSavedStateHandle()) }
         }
     }
 
-    private fun goHome() {
-        startActivity(
-            Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(MainActivity.LightBars, MainActivity.LightBars)
+        super.onCreate(savedInstanceState)
+        // After an update Android starts this screen without an app. A real block can still be on its way, see onResume.
+        appFrom(intent)?.let {
+            app = it
+            viewModel.show(it)
+        }
+        val actions = BlockActions(
+            onHome = ::goHome,
+            onOpenApp = ::openApp,
+            onOpenFocus = { openMain(AppNotifier.DESTINATION_FOCUS) },
+            onOpenPeople = { openMain(AppNotifier.DESTINATION_PEOPLE) },
+            onChangedMind = ::giveBack,
+            onCallEmergency = { dial("112") },
+            onCallSomeone = { dial(null) },
+            onCheckIn = viewModel::openChat,
+            onSend = viewModel::send,
+            onTakeOffer = viewModel::takeOffer,
+            onMemory = viewModel::answerMemory,
+            onAsk = viewModel::ask,
+            onCancelRequest = viewModel::cancelRequest,
+            onEmergency = viewModel::openEmergency,
+            onStartEmergency = viewModel::startEmergency,
+            onCloseEmergency = viewModel::closeEmergency,
+            onEndFocus = viewModel::endFocus,
         )
+        setContent { SocialResetTheme { BlockRoute(viewModel, actions, onReveal = ::reveal) } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::app.isInitialized) showing = app.packageName else goHome()
+    }
+
+    override fun onPause() {
+        showing = null
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        appFrom(intent)?.let {
+            app = it
+            if (showing != null) showing = it.packageName
+            viewModel.show(it)
+        }
+    }
+
+    /** Nothing blocks the app any more: step aside. */
+    private fun reveal() {
+        viewModel.leave()
         finish()
     }
 
-    companion object {
-        private const val EXTRA_APP_LABEL = "appLabel"
-        private const val EXTRA_LEVEL = "level"
-        private const val EXTRA_RATIONALE = "rationale"
-
-        fun intent(context: Context, decision: EnforcementController.Decision.ShowIntervention): Intent =
-            Intent(context, BlockOverlayActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(EXTRA_APP_LABEL, decision.appLabel)
-                .putExtra(EXTRA_LEVEL, decision.level.name)
-                .putExtra(EXTRA_RATIONALE, decision.rationale)
+    /** With a live pass. Started by name, because the dialer may have come in between. */
+    private fun openApp() {
+        viewModel.leave()
+        packageManager.getLaunchIntentForPackage(app.packageName)?.let { startActivity(it) }
+        finish()
     }
-}
 
-@Composable
-private fun BlockOverlayScreen(
-    appLabel: String,
-    level: String,
-    rationale: String,
-    onHome: () -> Unit,
-    onClose: () -> Unit,
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF7F7F2)),
-        color = Color(0xFFF7F7F2),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Icon(Icons.Filled.Block, contentDescription = null, tint = Color(0xFFB3261E))
-                    Text(
-                        "$appLabel is blocked",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        "Social Reset required",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        rationale.ifBlank { level },
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Button(modifier = Modifier.fillMaxWidth(), onClick = onHome) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Home, contentDescription = null)
-                            Text("Go home")
-                        }
-                    }
-                    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onClose) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Lock, contentDescription = null)
-                            Text("Stay blocked")
-                        }
-                    }
-                }
-            }
+    private fun giveBack(pass: Pass) {
+        viewModel.endPass(pass.id)
+        goHome()
+    }
+
+    /** Home goes underneath, so Back in our own app does not lead to the blocked one. */
+    private fun openMain(destination: String) {
+        viewModel.leave()
+        startActivities(arrayOf(homeIntent(), MainActivity.intent(this, destination)))
+        finish()
+    }
+
+    private fun goHome() {
+        if (::app.isInitialized) viewModel.leave()
+        startActivity(homeIntent())
+        finish()
+    }
+
+    private fun homeIntent() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Opens the dialer, never calls by itself. */
+    private fun dial(number: String?) {
+        val intent = Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (number != null) intent.data = Uri.fromParts("tel", number, null)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            // A device without a phone app has nothing to open.
+        }
+    }
+
+    companion object {
+        /** The app whose block screen the user is looking at. */
+        @Volatile
+        var showing: String? = null
+            private set
+
+        private const val EXTRA_PACKAGE = "packageName"
+        private const val EXTRA_LABEL = "label"
+
+        fun intent(context: Context, app: AppRef): Intent =
+            Intent(context, BlockOverlayActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .putExtra(EXTRA_PACKAGE, app.packageName)
+                .putExtra(EXTRA_LABEL, app.label)
+
+        /** Why it is blocked is not in the intent: ask EnforcementController.observe, which stays true. */
+        fun appFrom(intent: Intent): AppRef? {
+            val packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: return null
+            return AppRef(packageName, intent.getStringExtra(EXTRA_LABEL) ?: packageName)
         }
     }
 }

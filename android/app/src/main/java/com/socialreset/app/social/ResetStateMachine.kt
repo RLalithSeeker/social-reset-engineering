@@ -22,7 +22,7 @@ object ResetStateMachine {
             ResetState.FAILED,
             ResetState.CANCELLED,
         ),
-        ResetState.CONNECTION_VERIFIED to setOf(ResetState.GRANT_ISSUED, ResetState.FAILED),
+        ResetState.CONNECTION_VERIFIED to setOf(ResetState.GRANT_ISSUED, ResetState.FAILED, ResetState.CANCELLED),
         ResetState.GRANT_ISSUED to setOf(ResetState.UNLOCK_ACTIVE, ResetState.FAILED),
         ResetState.UNLOCK_ACTIVE to setOf(ResetState.EXPIRED),
         ResetState.EXPIRED to setOf(ResetState.LOCKED),

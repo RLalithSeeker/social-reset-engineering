@@ -20,15 +20,17 @@ class PeerRepository(
 
     /**
      * Public keys are pinned at pairing time. Seeing a different key for the same device
-     * id is treated as re-pairing after revocation, not as silent key rotation.
+     * id is treated as re-pairing after revocation, not as silent key rotation. Returns
+     * false, and revokes the old entry, when the key differs.
      */
-    suspend fun upsertPinned(peer: TrustedPeer) {
+    suspend fun upsertPinned(peer: TrustedPeer): Boolean {
         val existing = dao.byId(peer.deviceId)
         if (existing != null && existing.publicKey != peer.publicKey) {
             dao.setStatus(peer.deviceId, PeerStatus.REVOKED.name)
-            return
+            return false
         }
         dao.upsert(peer.toEntity())
+        return true
     }
 
     suspend fun revoke(deviceId: String) {

@@ -37,6 +37,7 @@ class WebSocketClient(
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            if (text == "pong") return
             RelayEvent.parse(text)?.let(listener::onEvent)
                 ?: Log.w("Dropped malformed websocket text frame")
         }
@@ -44,6 +45,11 @@ class WebSocketClient(
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
             RelayEvent.parse(bytes.utf8())?.let(listener::onEvent)
                 ?: Log.w("Dropped malformed websocket binary frame")
+        }
+
+        /** Without an answer OkHttp keeps a socket the relay has already given up on. */
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {

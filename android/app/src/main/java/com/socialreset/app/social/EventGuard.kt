@@ -81,6 +81,6 @@ class EventGuard(
 
     private companion object {
         /** Events older than this cannot be part of a live session anyway. */
-        const val MAX_EVENT_AGE_SECONDS = 15 * 60L
+        const val MAX_EVENT_AGE_SECONDS = Protocol.RESET_REQUEST_TTL_SECONDS
     }
 }

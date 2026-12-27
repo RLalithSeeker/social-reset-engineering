@@ -1,5 +1,6 @@
 package com.socialreset.app.data.db.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -10,29 +11,28 @@ import androidx.room.PrimaryKey
  * conflating the two makes a schema change a protocol change.
  */
 
-@Entity(tableName = "blocked_apps")
-data class BlockedAppEntity(
-    @PrimaryKey val packageName: String,
-    val label: String,
-    val policyId: String,
-    val enabled: Boolean,
-    val unlockSeconds: Long,
-)
-
-@Entity(
-    tableName = "schedules",
-    indices = [Index("packageName")],
-)
-data class ScheduleEntity(
+/** Both rule kinds in one table; [kind] says which of the nullable columns apply. */
+@Entity(tableName = "rules")
+data class RuleEntity(
     @PrimaryKey val id: String,
-    val packageName: String,
-    val label: String,
+    val kind: String,
+    val name: String,
+    /** JSON list of AppRef. */
+    val apps: String,
     /** Comma-separated ISO day numbers, 1 = Monday. */
-    val daysOfWeek: String,
-    val startMinuteOfDay: Int,
-    val endMinuteOfDay: Int,
+    val days: String,
     val enabled: Boolean,
-)
+    val policyId: String,
+    val minutesPerDay: Int?,
+    val shared: Boolean,
+    val startMinuteOfDay: Int?,
+    val endMinuteOfDay: Int?,
+) {
+    companion object {
+        const val LIMIT = "LIMIT"
+        const val SCHEDULE = "SCHEDULE"
+    }
+}
 
 @Entity(tableName = "trusted_peers")
 data class TrustedPeerEntity(
@@ -63,6 +63,9 @@ data class ResetSessionEntity(
     val nextOutboundSequence: Int,
     val grantId: String?,
     val failureReason: String?,
+    /** What the requester calls the app; the peer may not have it installed. */
+    val appLabel: String?,
+    @ColumnInfo(defaultValue = "600") val requestedSeconds: Long,
 )
 
 @Entity(
@@ -93,22 +96,109 @@ data class ConsumedGrantEntity(
 )
 
 /**
- * The live unlock window, at most one row.
+ * Every pass ever started; the live ones are those not ended whose countdown is running.
  *
- * Both clocks are stored: wall clock for audit and for matching the signed grant,
- * elapsed-realtime for the countdown that actually gates enforcement, so editing the
- * system clock cannot extend a window. `bootId` invalidates the monotonic value after a
- * reboot, when elapsed-realtime restarts from zero.
+ * Wall clock is for display and history, elapsed-realtime plus [bootId] is what the countdown
+ * uses, so editing the system clock cannot extend a pass.
  */
-@Entity(tableName = "unlock_windows")
-data class UnlockWindowEntity(
-    @PrimaryKey val id: Int = 0,
-    val packageName: String,
-    val policyId: String,
-    val grantId: String,
-    val sessionId: String,
-    val issuedAtWallSeconds: Long,
-    val expiresAtWallSeconds: Long,
-    val expiresAtElapsedMillis: Long,
+@Entity(tableName = "passes", indices = [Index("issuedAt")])
+data class PassEntity(
+    @PrimaryKey val id: String,
+    val packageName: String?,
+    val source: String,
+    val issuedAt: Long,
+    val expiresAt: Long,
+    val issuedElapsedMillis: Long,
     val bootId: String,
+    val endedAt: Long?,
+)
+
+@Entity(tableName = "holds")
+data class HoldEntity(
+    @PrimaryKey val packageName: String,
+    val startedAt: Long,
+    val startedElapsedMillis: Long,
+    val bootId: String,
+    val durationSeconds: Long,
+)
+
+/** Things worth counting later: check-ins and holds. */
+@Entity(tableName = "journal", indices = [Index("at")])
+data class JournalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: String,
+    val packageName: String,
+    val at: Long,
+) {
+    companion object {
+        const val CHECK_IN = "CHECK_IN"
+        const val HOLD = "HOLD"
+    }
+}
+
+/** A row exists for each local date on which enforcement ran. */
+@Entity(tableName = "protection_days")
+data class ProtectionDayEntity(
+    @PrimaryKey val date: String,
+    /** The user switched protection off that day. */
+    val broken: Boolean,
+)
+
+/** Daily totals kept past Android's own retention of usage events. Never leaves the phone. */
+@Entity(tableName = "usage_days", primaryKeys = ["date", "packageName"])
+data class UsageDayEntity(
+    val date: String,
+    val packageName: String,
+    val seconds: Long,
+)
+
+@Entity(tableName = "focus_sessions", indices = [Index("startedAt")])
+data class FocusSessionEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val plan: String,
+    val apps: String,
+    val startedAt: Long,
+    val startedElapsedMillis: Long,
+    val bootId: String,
+    val pausedSeconds: Long,
+    val pausedAtOffset: Long?,
+    val endedAt: Long?,
+    val completed: Boolean,
+    val focusedSeconds: Long,
+)
+
+@Entity(tableName = "focus_presets")
+data class FocusPresetEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val plan: String,
+    val apps: String,
+)
+
+@Entity(tableName = "memory_notes")
+data class MemoryNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val createdAt: Long,
+)
+
+@Entity(tableName = "peer_progress")
+data class PeerProgressEntity(
+    @PrimaryKey val peerDeviceId: String,
+    val weekStart: String,
+    val sessions: Int,
+    val focusSeconds: Long,
+    val holds: Int,
+    val passes: Int,
+    val checkIns: Int,
+    val streak: Int,
+    val updatedAt: Long,
+)
+
+/** Small single-value state: Keeper profile, open check-ins, switches. */
+@Entity(tableName = "settings")
+data class SettingEntity(
+    @PrimaryKey val key: String,
+    val value: String,
 )

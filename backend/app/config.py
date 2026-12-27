@@ -1,4 +1,6 @@
 from functools import lru_cache
+
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +24,14 @@ class Settings(BaseSettings):
     ws_idle_timeout_seconds: int = 120
     cors_allowed_origins: str = ""
     log_level: str = "INFO"
+    groq_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="GROQ_API_KEY")
+    keeper_model: str = "openai/gpt-oss-120b"
+    # Used when the first model is out of quota; empty turns it off.
+    keeper_fallback_model: str = "openai/gpt-oss-20b"
+    keeper_timeout_seconds: float = 6.0
+    # For all devices together, so nobody can run up the provider bill with fresh identities.
+    keeper_daily_limit: int = 1000
+    new_devices_per_ip_per_hour: int = 30
 
 
 @lru_cache

@@ -9,7 +9,7 @@ from app.db import get_session
 from app.logging import redact_device
 from app.models import Device
 from app.schemas import DeviceRegisterRequest, DeviceRegisterResponse
-from app.security import create_device_token, enforce_rate_limit
+from app.security import create_device_token, enforce_rate_limit, owns_key
 
 logger = logging.getLogger("socialreset")
 router = APIRouter(prefix="/v1/devices", tags=["devices"])
@@ -27,6 +27,10 @@ def register_device(
     settings = get_settings()
     device_id = payload.deviceId
 
+    # Before the rate limit, so a stranger cannot use up a device's attempts.
+    if not owns_key(device_id, payload.signingPublicKey, payload.timestamp, payload.signature):
+        raise HTTPException(status_code=403, detail="signature does not match signingPublicKey")
+
     enforce_rate_limit(device_id, "register", REGISTER_PER_MIN, 60)
 
     if payload.protocolVersion not in (1,):
@@ -34,6 +38,8 @@ def register_device(
 
     existing = session.exec(select(Device).where(Device.device_id == device_id)).first()
     if existing is None:
+        address = request.client.host if request.client else None
+        enforce_rate_limit(address, "new-device", settings.new_devices_per_ip_per_hour, 3600)
         device = Device(
             device_id=device_id,
             protocol_version=payload.protocolVersion,

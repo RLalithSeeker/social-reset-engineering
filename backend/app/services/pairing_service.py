@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, or_, select
 
 from app.config import get_settings
 from app.models import PairingSession
@@ -78,6 +78,9 @@ def join_pairing_session(
     if pairing.status != "open" or pairing.peer_device_id is not None:
         raise HTTPException(status_code=409, detail="pairing code already used")
 
+    if device_id == pairing.creator_device_id:
+        raise HTTPException(status_code=409, detail="a device cannot pair with itself")
+
     if not hmac.compare_digest(pairing.code_hash.encode(), _hash_code(code).encode()):
         raise HTTPException(status_code=403, detail="invalid pairing code")
 
@@ -91,11 +94,29 @@ def join_pairing_session(
 
 
 def complete_pairing_session(session: Session, pairing: PairingSession) -> None:
+    if pairing.status == "completed":
+        return
     now = _now()
     if pairing.expires_at < now:
         raise HTTPException(status_code=410, detail="pairing session expired")
+    if pairing.status != "joined":
+        raise HTTPException(status_code=409, detail="the other device has not joined yet")
 
     pairing.status = "completed"
     pairing.completed_at = now
     session.add(pairing)
     session.commit()
+
+
+def are_paired(session: Session, device_a: str, device_b: str) -> bool:
+    creator, peer = PairingSession.creator_device_id, PairingSession.peer_device_id
+    found = session.exec(
+        select(PairingSession.id).where(
+            PairingSession.status == "completed",
+            or_(
+                (creator == device_a) & (peer == device_b),
+                (creator == device_b) & (peer == device_a),
+            ),
+        )
+    ).first()
+    return found is not None

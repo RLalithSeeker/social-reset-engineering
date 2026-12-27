@@ -2,6 +2,7 @@ package com.socialreset.app.social
 
 import com.socialreset.app.core.logging.Log
 import com.socialreset.app.core.model.EventType
+import com.socialreset.app.core.model.Protocol
 import com.socialreset.app.core.model.ResetType
 import com.socialreset.app.core.result.Outcome
 import com.socialreset.app.core.result.RejectionReason
@@ -10,75 +11,69 @@ import com.socialreset.app.crypto.SignatureService
 import com.socialreset.app.crypto.TokenValidator
 import com.socialreset.app.data.repository.PeerRepository
 import com.socialreset.app.data.repository.SessionRepository
-import com.socialreset.app.enforcement.UnlockWindowManager
+import com.socialreset.app.network.ApiClient
+import com.socialreset.app.network.RelayAuth
 import com.socialreset.app.network.RelayEvent
 import com.socialreset.app.network.ResetRelayApi
-import com.socialreset.app.network.WebSocketClient
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import okhttp3.WebSocket
+import com.socialreset.app.passes.PassManager
+import com.socialreset.app.rules.AppRef
+import com.socialreset.app.rules.BlockCause
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.UUID
 
 class ResetCoordinator(
     private val localDeviceId: () -> String,
     private val signer: SignatureService,
-    private val accessTokenProvider: () -> String?,
+    private val auth: RelayAuth,
     private val relayApi: ResetRelayApi,
-    private val webSocketClient: WebSocketClient,
     private val peerRepository: PeerRepository,
     private val sessionRepository: SessionRepository,
-    private val unlockWindowManager: UnlockWindowManager,
+    private val passManager: PassManager,
     private val timeSource: TimeSource,
-    private val appScope: CoroutineScope,
+    private val listener: Listener = object : Listener {},
     private val eventGuard: EventGuard = EventGuard(timeSource),
     private val verifier: ResetVerifier = FriendAcceptedVerifier(),
     private val sessionIdFactory: () -> String = { UUID.randomUUID().toString() },
     private val eventIdFactory: () -> String = { UUID.randomUUID().toString() },
 ) {
-    data class Status(
-        val connected: Boolean,
-        val message: String,
-    )
-
-    @Volatile
-    var status: Status = Status(connected = false, message = "Relay not connected.")
-        private set
-
-    @Volatile
-    private var relaySocket: WebSocket? = null
-
-    fun connectRelay(): Outcome<WebSocket> {
-        val token = accessTokenProvider()
-            ?: return Outcome.Rejected(RejectionReason.UNKNOWN_SESSION, "register before websocket connect")
-        val socket = webSocketClient.connect(localDeviceId(), token, object : WebSocketClient.Listener {
-            override fun onEvent(event: RelayEvent) {
-                appScope.launch {
-                    when (val result = handleInbound(event)) {
-                        is Outcome.Ok -> {
-                            status = Status(true, "Accepted ${event.type} for ${result.value.sessionId.take(8)}.")
-                        }
-                        is Outcome.Rejected -> {
-                            status = Status(true, "Dropped ${event.type}: ${result.reason}.")
-                        }
-                    }
-                }
-            }
-
-            override fun onConnected() {
-                status = Status(true, "Relay connected.")
-            }
-
-            override fun onClosed(reason: String) {
-                status = Status(false, "Relay closed: $reason")
-            }
-
-            override fun onFailure(error: Throwable) {
-                status = Status(false, "Relay failed: ${error.message ?: error::class.java.simpleName}")
-            }
-        })
-        relaySocket = socket
-        return Outcome.Ok(socket)
+    /** Told about things the user should hear of even when the app is not open. */
+    interface Listener {
+        fun onIncomingRequest(session: ResetSession, from: TrustedPeer) = Unit
+        fun onAnswered(session: ResetSession, from: TrustedPeer, granted: Boolean) = Unit
     }
+
+    /**
+     * Acceptance and grant arrive back to back; without the lock the grant could be checked
+     * against the state from before the acceptance and be thrown away.
+     */
+    private val mutex = Mutex()
+
+    /** Requests from peers that still wait for this user's answer, newest first. */
+    val incoming: Flow<List<ResetSession>> = sessionRepository.observeOpen().map { open ->
+        open.filter {
+            it.peerDeviceId == localDeviceId() && it.state == ResetState.WAITING_FOR_PEER &&
+                it.expiresAt > timeSource.wallClockSeconds()
+        }
+    }
+
+    /** This user's own requests that nobody has answered yet, newest first. */
+    val outgoing: Flow<List<ResetSession>> = sessionRepository.observeOpen().map { open ->
+        open.filter {
+            it.requesterDeviceId == localDeviceId() && it.state != ResetState.UNLOCK_ACTIVE &&
+                it.expiresAt > timeSource.wallClockSeconds()
+        }
+    }
+
+    /** Asks [peerDeviceId] to open [app] for [minutes]. The pass starts when their signed grant arrives. */
+    suspend fun requestReset(peerDeviceId: String, app: AppRef, cause: BlockCause, minutes: Int): Outcome<ResetSession> =
+        requestReset(peerDeviceId, app.packageName, cause.policyId, minutes * 60L, appLabel = app.label)
 
     suspend fun requestReset(
         peerDeviceId: String,
@@ -86,23 +81,27 @@ class ResetCoordinator(
         policyId: String,
         unlockSeconds: Long,
         resetType: ResetType = ResetType.FRIEND_ACCEPTED,
-    ): Outcome<ResetSession> {
-        val token = accessTokenProvider()
-            ?: return Outcome.Rejected(RejectionReason.UNKNOWN_SESSION, "register before reset")
+        appLabel: String? = null,
+    ): Outcome<ResetSession> = online {
         val peer = peerRepository.byId(peerDeviceId)
-            ?: return Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
-        if (!peer.isActive) return Outcome.Rejected(RejectionReason.PEER_REVOKED)
+            ?: return@online Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
+        if (!peer.isActive) return@online Outcome.Rejected(RejectionReason.PEER_REVOKED)
 
         val now = timeSource.wallClockSeconds()
         val sessionId = sessionIdFactory()
-        val remote = relayApi.createResetSession(
-            bearerToken = token,
-            sessionId = sessionId,
-            requesterDeviceId = localDeviceId(),
-            peerDeviceId = peer.deviceId,
-            blockedPackage = blockedPackage,
-            resetType = resetType,
-        )
+        val requestId = UUID.randomUUID().toString()
+        val remote = auth.call { token ->
+            relayApi.createResetSession(
+                bearerToken = token,
+                sessionId = sessionId,
+                requesterDeviceId = localDeviceId(),
+                peerDeviceId = peer.deviceId,
+                blockedPackage = blockedPackage,
+                resetType = resetType,
+                ttlSeconds = Protocol.RESET_REQUEST_TTL_SECONDS.toInt(),
+                requestId = requestId,
+            )
+        }
         val requested = ResetSession(
             sessionId = remote.sessionId,
             requesterDeviceId = localDeviceId(),
@@ -113,86 +112,182 @@ class ResetCoordinator(
             state = ResetState.REQUEST_CREATED,
             createdAt = now,
             expiresAt = remote.expiresAtEpochSeconds,
+            appLabel = appLabel?.toLabel(),
+            requestedSeconds = unlockSeconds.coerceIn(60, Protocol.MAX_GRANT_SECONDS),
         )
         val waiting = requested.transitionTo(ResetState.WAITING_FOR_PEER)
-            ?: return Outcome.Rejected(RejectionReason.BAD_STATE)
+            ?: return@online Outcome.Rejected(RejectionReason.BAD_STATE)
 
         val event = signedEvent(
             type = EventType.RESET_REQUESTED,
             session = waiting,
             recipientDeviceId = peer.deviceId,
-            payload = waiting.requestPayload(unlockSeconds),
+            payload = waiting.requestPayload(),
         )
-        relayApi.relayEvent(token, event)
-        return waiting.copy(nextOutboundSequence = waiting.nextOutboundSequence + 1)
-            .also { sessionRepository.upsert(it) }
-            .let { Outcome.Ok(it) }
-    }
-
-    suspend fun acceptRequest(sessionId: String, grantSeconds: Long = DEFAULT_GRANT_SECONDS): Outcome<ResetSession> {
-        val token = accessTokenProvider()
-            ?: return Outcome.Rejected(RejectionReason.UNKNOWN_SESSION, "register before accepting")
-        val session = sessionRepository.byId(sessionId)
-            ?: return Outcome.Rejected(RejectionReason.UNKNOWN_SESSION)
-        if (session.peerDeviceId != localDeviceId()) {
-            return Outcome.Rejected(RejectionReason.WRONG_TARGET, "this device is not the requested peer")
+        // Stored first: a quick peer must not answer a session this phone does not know yet.
+        val sent = waiting.copy(nextOutboundSequence = waiting.nextOutboundSequence + 1)
+        sessionRepository.upsert(sent)
+        try {
+            relay(event)
+        } catch (e: Exception) {
+            withContext(NonCancellable) {
+                sessionRepository.upsert(sent.copy(state = ResetState.FAILED, failureReason = "not sent"))
+            }
+            throw e
         }
-        val requester = peerRepository.byId(session.requesterDeviceId)
-            ?: return Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
-
-        val connectionVerified = session
-            .transitionTo(ResetState.PEER_ACCEPTED)
-            ?.transitionTo(ResetState.CONNECTION_ACTIVE)
-            ?.transitionTo(ResetState.CONNECTION_VERIFIED)
-            ?: return Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
-
-        val acceptedEvent = signedEvent(
-            type = EventType.RESET_ACCEPTED,
-            session = connectionVerified,
-            recipientDeviceId = requester.deviceId,
-            payload = mapOf(
-                "acceptedAt" to timeSource.wallClockSeconds(),
-                "resetType" to session.resetType.name,
-            ),
-        )
-        relayApi.relayEvent(token, acceptedEvent)
-
-        val grantIssued = connectionVerified.copy(nextOutboundSequence = connectionVerified.nextOutboundSequence + 1)
-            .transitionTo(ResetState.GRANT_ISSUED)
-            ?: return Outcome.Rejected(RejectionReason.BAD_STATE, connectionVerified.state.name)
-        val now = timeSource.wallClockSeconds()
-        val grant = UnlockGrant(
-            grantId = eventIdFactory(),
-            sessionId = session.sessionId,
-            targetDeviceId = requester.deviceId,
-            policyId = session.policyId,
-            packageName = session.blockedPackage,
-            issuedAt = now,
-            expiresAt = minOf(now + grantSeconds, session.expiresAt),
-            resetType = session.resetType,
-        )
-        val grantEvent = signedEvent(
-            type = EventType.UNLOCK_GRANT,
-            session = grantIssued,
-            recipientDeviceId = requester.deviceId,
-            payload = grant.toEventPayload(signer),
-        )
-        relayApi.relayEvent(token, grantEvent)
-
-        return grantIssued.copy(
-            nextOutboundSequence = grantIssued.nextOutboundSequence + 1,
-            grantId = grant.grantId,
-        ).also { sessionRepository.upsert(it) }
-            .let { Outcome.Ok(it) }
+        Outcome.Ok(sent)
     }
 
-    suspend fun handleInbound(event: RelayEvent): Outcome<ResetSession> {
-        val peer = peerRepository.byId(event.senderDeviceId)
-            ?: return Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
-        val session = sessionRepository.byId(event.sessionId)
-            ?: return acceptNewRequest(event, peer)
+    /** Opens the peer's app for [grantSeconds], at most 30 minutes. */
+    suspend fun acceptRequest(sessionId: String, grantSeconds: Long = DEFAULT_GRANT_SECONDS): Outcome<ResetSession> =
+        answer(sessionId) { session, requester ->
+            val connectionVerified = session
+                .transitionTo(ResetState.PEER_ACCEPTED)
+                ?.transitionTo(ResetState.CONNECTION_ACTIVE)
+                ?.transitionTo(ResetState.CONNECTION_VERIFIED)
+                ?: return@answer Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
 
-        return when (val accepted = eventGuard.accept(event, session, peer, localDeviceId())) {
+            relay(
+                signedEvent(
+                    type = EventType.RESET_ACCEPTED,
+                    session = connectionVerified,
+                    recipientDeviceId = requester.deviceId,
+                    payload = mapOf(
+                        "acceptedAt" to timeSource.wallClockSeconds(),
+                        "resetType" to session.resetType.name,
+                    ),
+                )
+            )
+
+            val grantIssued = connectionVerified.copy(nextOutboundSequence = connectionVerified.nextOutboundSequence + 1)
+                .transitionTo(ResetState.GRANT_ISSUED)
+                ?: return@answer Outcome.Rejected(RejectionReason.BAD_STATE, connectionVerified.state.name)
+            val now = timeSource.wallClockSeconds()
+            val grant = UnlockGrant(
+                grantId = eventIdFactory(),
+                sessionId = session.sessionId,
+                targetDeviceId = requester.deviceId,
+                policyId = session.policyId,
+                packageName = session.blockedPackage,
+                issuedAt = now,
+                expiresAt = now + grantSeconds.coerceIn(60, Protocol.MAX_GRANT_SECONDS),
+                resetType = session.resetType,
+            )
+            relay(
+                signedEvent(
+                    type = EventType.UNLOCK_GRANT,
+                    session = grantIssued,
+                    recipientDeviceId = requester.deviceId,
+                    payload = grant.toEventPayload(signer),
+                )
+            )
+            store(grantIssued.copy(nextOutboundSequence = grantIssued.nextOutboundSequence + 1, grantId = grant.grantId))
+        }
+
+    /** Says no. The requester is told; nothing opens. */
+    suspend fun declineRequest(sessionId: String): Outcome<ResetSession> = answer(sessionId) { session, requester ->
+        val declined = session.transitionTo(ResetState.CANCELLED)
+            ?: return@answer Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
+        relay(signedEvent(EventType.RESET_REJECTED, session, requester.deviceId, emptyMap()))
+        store(declined.copy(nextOutboundSequence = session.nextOutboundSequence + 1, failureReason = "declined"))
+    }
+
+    /** Withdraws this user's own request. Works offline; the peer is told if possible. */
+    suspend fun cancelRequest(sessionId: String): Outcome<ResetSession> = mutex.withLock {
+        val session = sessionRepository.byId(sessionId) ?: return@withLock Outcome.Rejected(RejectionReason.UNKNOWN_SESSION)
+        if (session.requesterDeviceId != localDeviceId()) return@withLock Outcome.Rejected(RejectionReason.WRONG_TARGET)
+        val cancelled = session.transitionTo(ResetState.CANCELLED)
+            ?: return@withLock Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
+        store(cancelled.copy(nextOutboundSequence = session.nextOutboundSequence + 1)).also {
+            tell(signedEvent(EventType.RESET_CANCELLED, session, session.peerDeviceId, emptyMap()))
+        }
+    }
+
+    /** Ends the trust at once, also offline. Open sessions with the peer die, and the peer is told if possible. */
+    suspend fun revokePeer(peerDeviceId: String) = mutex.withLock {
+        peerRepository.revoke(peerDeviceId)
+        sessionRepository.open()
+            .filter { (it.peerDeviceId == peerDeviceId || it.requesterDeviceId == peerDeviceId) && it.state != ResetState.UNLOCK_ACTIVE }
+            .forEach { session ->
+                sessionRepository.upsert(
+                    session.copy(
+                        state = ResetState.CANCELLED,
+                        failureReason = "peer revoked",
+                        nextOutboundSequence = session.nextOutboundSequence + 1,
+                    )
+                )
+                tell(signedEvent(EventType.PEER_REVOKED, session, peerDeviceId, emptyMap()))
+            }
+    }
+
+    /** Closes sessions whose time is over, so nothing stays "waiting" for ever. */
+    suspend fun expireStale() = mutex.withLock {
+        val now = timeSource.wallClockSeconds()
+        sessionRepository.open().filter { it.expiresAt <= now }.forEach { session ->
+            val done = session.state == ResetState.UNLOCK_ACTIVE || session.state == ResetState.GRANT_ISSUED
+            sessionRepository.upsert(
+                if (done) session.copy(state = ResetState.LOCKED)
+                else session.copy(state = ResetState.FAILED, failureReason = "expired")
+            )
+            eventGuard.forgetSession(session.sessionId)
+        }
+        sessionRepository.pruneClosed(now - CLOSED_RETENTION_SECONDS)
+    }
+
+    private suspend fun answer(
+        sessionId: String,
+        reply: suspend (ResetSession, TrustedPeer) -> Outcome<ResetSession>,
+    ): Outcome<ResetSession> = online {
+        val session = sessionRepository.byId(sessionId)
+            ?: return@online Outcome.Rejected(RejectionReason.UNKNOWN_SESSION)
+        if (session.peerDeviceId != localDeviceId()) {
+            return@online Outcome.Rejected(RejectionReason.WRONG_TARGET, "this device is not the requested peer")
+        }
+        if (session.expiresAt <= timeSource.wallClockSeconds()) return@online Outcome.Rejected(RejectionReason.EXPIRED)
+        val requester = peerRepository.byId(session.requesterDeviceId)
+            ?: return@online Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
+        if (!requester.isActive) return@online Outcome.Rejected(RejectionReason.PEER_REVOKED)
+        // The acceptance and the grant must both go out, even if the screen that asked is closed.
+        withContext(NonCancellable) { reply(session, requester) }
+    }
+
+    /** One operation at a time; trouble with the relay becomes a rejection instead of an exception. */
+    private suspend fun online(block: suspend () -> Outcome<ResetSession>): Outcome<ResetSession> = mutex.withLock {
+        try {
+            block()
+        } catch (e: IOException) {
+            Outcome.Rejected(RejectionReason.NETWORK, "relay not reachable")
+        } catch (e: ApiClient.ApiException) {
+            Outcome.Rejected(RejectionReason.NETWORK, "relay answered ${e.statusCode}")
+        }
+    }
+
+    private suspend fun relay(event: RelayEvent) {
+        auth.call { token -> relayApi.relayEvent(token, event) }
+    }
+
+    /** Best effort: the local state is already right without it. */
+    private suspend fun tell(event: RelayEvent) {
+        try {
+            relay(event)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Could not tell the peer: ${event.type}", e)
+        }
+    }
+
+    suspend fun handleInbound(event: RelayEvent): Outcome<ResetSession> = mutex.withLock {
+        val peer = peerRepository.byId(event.senderDeviceId)
+            ?: return@withLock Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
+        val session = sessionRepository.byId(event.sessionId)
+            ?: return@withLock acceptNewRequest(event, peer)
+        // The guard only knows the sender is a trusted peer; it must also be the one in this session.
+        if (peer.deviceId != session.peerDeviceId && peer.deviceId != session.requesterDeviceId) {
+            return@withLock Outcome.Rejected(RejectionReason.UNKNOWN_PEER, "sender is not in this session")
+        }
+
+        when (val accepted = eventGuard.accept(event, session, peer, localDeviceId())) {
             is Outcome.Rejected -> accepted
             is Outcome.Ok -> applyAcceptedEvent(accepted.value, session.copy(lastAcceptedSequence = event.sequence), peer)
         }
@@ -204,13 +299,16 @@ class ResetCoordinator(
         }
         val proposed = event.toRequestedSession(localDeviceId())
             ?: return Outcome.Rejected(RejectionReason.MALFORMED)
+        if (proposed.expiresAt <= timeSource.wallClockSeconds()) return Outcome.Rejected(RejectionReason.EXPIRED)
         return when (val accepted = eventGuard.accept(event, proposed, peer, localDeviceId())) {
             is Outcome.Rejected -> accepted
             is Outcome.Ok -> proposed.copy(
                 state = ResetState.WAITING_FOR_PEER,
                 lastAcceptedSequence = accepted.value.sequence,
-            ).also { sessionRepository.upsert(it) }
-                .let { Outcome.Ok(it) }
+            ).also {
+                sessionRepository.upsert(it)
+                listener.onIncomingRequest(it, peer)
+            }.let { Outcome.Ok(it) }
         }
     }
 
@@ -218,22 +316,37 @@ class ResetCoordinator(
         event: RelayEvent,
         session: ResetSession,
         peer: TrustedPeer,
-    ): Outcome<ResetSession> = when (event.eventType) {
-        EventType.RESET_ACCEPTED -> handleAccepted(session, event)
-        EventType.UNLOCK_GRANT -> handleGrant(session, event, peer)
-        EventType.RESET_REJECTED -> store(session.copy(state = ResetState.FAILED, failureReason = "peer rejected"))
-        EventType.RESET_CANCELLED -> store(session.copy(state = ResetState.CANCELLED))
-        EventType.PEER_REVOKED -> {
-            peerRepository.revoke(peer.deviceId)
-            store(session.copy(state = ResetState.FAILED, failureReason = "peer revoked"))
+    ): Outcome<ResetSession> {
+        val weAsked = session.requesterDeviceId == localDeviceId()
+        val isAnswer = event.eventType in setOf(
+            EventType.RESET_ACCEPTED, EventType.RESET_REJECTED, EventType.CONNECTION_VERIFIED, EventType.UNLOCK_GRANT,
+        )
+        if (isAnswer && !weAsked) return Outcome.Rejected(RejectionReason.WRONG_TARGET, "we did not ask")
+
+        return when (event.eventType) {
+            EventType.RESET_ACCEPTED -> handleAccepted(session, event)
+            EventType.UNLOCK_GRANT -> handleGrant(session, event, peer)
+            EventType.RESET_REJECTED -> close(session, ResetState.FAILED, "declined").also {
+                if (it is Outcome.Ok) listener.onAnswered(it.value, peer, granted = false)
+            }
+            EventType.RESET_CANCELLED -> close(session, ResetState.CANCELLED, "withdrawn")
+            EventType.PEER_REVOKED -> {
+                peerRepository.revoke(peer.deviceId)
+                store(session.copy(state = ResetState.FAILED, failureReason = "peer revoked"))
+            }
+            EventType.CONNECTION_VERIFIED -> {
+                val verified = session.transitionTo(ResetState.CONNECTION_VERIFIED)
+                    ?: return Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
+                store(verified)
+            }
+            EventType.RESET_REQUESTED -> store(session)
+            null -> Outcome.Rejected(RejectionReason.MALFORMED, event.type)
         }
-        EventType.CONNECTION_VERIFIED -> {
-            val verified = session.transitionTo(ResetState.CONNECTION_VERIFIED)
-                ?: return Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
-            store(verified)
-        }
-        EventType.RESET_REQUESTED -> store(session)
-        null -> Outcome.Rejected(RejectionReason.MALFORMED, event.type)
+    }
+
+    private suspend fun close(session: ResetSession, state: ResetState, reason: String): Outcome<ResetSession> {
+        val closed = session.transitionTo(state) ?: return Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
+        return store(closed.copy(failureReason = reason))
     }
 
     private suspend fun handleAccepted(session: ResetSession, event: RelayEvent): Outcome<ResetSession> {
@@ -275,20 +388,21 @@ class ResetCoordinator(
                 sessionState = session.state,
                 expectedPackage = session.blockedPackage,
                 expectedPolicyId = session.policyId,
-                grantAlreadyConsumed = unlockWindowManager.hasConsumed(grant.grantId),
+                grantAlreadyConsumed = passManager.hasConsumed(grant.grantId),
             ),
         )
         if (validation is Outcome.Rejected) return validation
 
         val grantIssued = session.transitionTo(ResetState.GRANT_ISSUED)
             ?: return Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
-        return when (val redeemed = unlockWindowManager.redeem(grant)) {
+        return when (val redeemed = passManager.redeem(grant)) {
             is Outcome.Rejected -> redeemed
             is Outcome.Ok -> {
                 Log.i("Unlock grant redeemed for ${grant.packageName}")
                 val active = grantIssued.transitionTo(ResetState.UNLOCK_ACTIVE)
                     ?: return Outcome.Rejected(RejectionReason.BAD_STATE, grantIssued.state.name)
                 store(active.copy(grantId = grant.grantId))
+                    .also { listener.onAnswered(active, peer, granted = true) }
             }
         }
     }
@@ -319,7 +433,7 @@ class ResetCoordinator(
     private fun ResetSession.transitionTo(state: ResetState): ResetSession? =
         (ResetStateMachine.transition(this, state) as? Outcome.Ok)?.value
 
-    private fun ResetSession.requestPayload(unlockSeconds: Long): Map<String, Any?> = mapOf(
+    private fun ResetSession.requestPayload(): Map<String, Any?> = mapOf(
         "requesterDeviceId" to requesterDeviceId,
         "peerDeviceId" to peerDeviceId,
         "blockedPackage" to blockedPackage,
@@ -327,7 +441,8 @@ class ResetCoordinator(
         "resetType" to resetType.name,
         "createdAt" to createdAt,
         "expiresAt" to expiresAt,
-        "unlockSeconds" to unlockSeconds,
+        "unlockSeconds" to requestedSeconds,
+        "appLabel" to appLabel,
     )
 
     private fun RelayEvent.toRequestedSession(localDeviceId: String): ResetSession? {
@@ -340,12 +455,21 @@ class ResetCoordinator(
             peerDeviceId = peerDeviceId,
             blockedPackage = payload.string("blockedPackage") ?: return null,
             policyId = payload.string("policyId") ?: return null,
-            resetType = payload.string("resetType")?.let { ResetType.valueOf(it) } ?: return null,
+            resetType = ResetType.entries.firstOrNull { it.name == payload.string("resetType") } ?: return null,
             state = ResetState.REQUEST_CREATED,
             createdAt = payload.number("createdAt") ?: timestamp,
-            expiresAt = payload.number("expiresAt") ?: return null,
+            expiresAt = minOf(
+                payload.number("expiresAt") ?: return null,
+                timeSource.wallClockSeconds() + Protocol.RESET_REQUEST_TTL_SECONDS,
+            ),
+            appLabel = payload.string("appLabel")?.toLabel(),
+            requestedSeconds = (payload.number("unlockSeconds") ?: DEFAULT_GRANT_SECONDS)
+                .coerceIn(60, Protocol.MAX_GRANT_SECONDS),
         )
     }
+
+    /** Text from another phone that ends up in a notification. */
+    private fun String.toLabel(): String? = filterNot { it.isISOControl() }.trim().take(60).ifEmpty { null }
 
     private fun Map<String, Any?>.string(key: String): String? = this[key] as? String
 
@@ -354,5 +478,6 @@ class ResetCoordinator(
 
     private companion object {
         const val DEFAULT_GRANT_SECONDS = 10 * 60L
+        const val CLOSED_RETENTION_SECONDS = 30 * 24 * 3600L
     }
 }

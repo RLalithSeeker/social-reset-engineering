@@ -14,20 +14,20 @@ android {
         applicationId = "com.socialreset.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Relay base URL. Overridden per build type; never a secret.
-        buildConfigField("String", "RELAY_BASE_URL", "\"http://10.0.2.2:8099\"")
-        buildConfigField("String", "RELAY_WS_URL", "\"ws://10.0.2.2:8099\"")
+        buildConfigField("String", "RELAY_BASE_URL", "\"http://localhost:8099\"")
+        buildConfigField("String", "RELAY_WS_URL", "\"ws://localhost:8099\"")
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
-            // 10.0.2.2 is the emulator's host loopback. Cleartext is debug-only.
+            // localhost reaches the computer after `adb reverse tcp:8099 tcp:8099`, on emulators and real phones alike.
         }
         release {
             isMinifyEnabled = true
@@ -53,6 +53,7 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -86,6 +87,8 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.tink.android)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.view)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
@@ -97,6 +100,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.androidx.room.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.espresso.core)
