@@ -57,8 +57,8 @@ The relay neither stores nor logs Keeper messages. Device transfer and backup le
 ## Code
 
 Android, `com.socialreset.app`: `rules/` and `enforcement/` decide and block, `usage/` counts,
-`passes/`, `keeper/`, `focus/`, `social/` and `pairing/` (people), `insights/`, `ui/` (`crew/` draws
-the characters, `kit/` holds shared parts, `theme/` the design tokens).
+`passes/`, `keeper/`, `focus/`, `social/` and `pairing/` (people), `insights/`, `ui/` (`crew/` plays
+the pictures of the characters, made in Blender by `design/keeper`, `kit/` holds shared parts, `theme/` the design tokens).
 
 Backend, `backend/app`: `routers/` for devices, pairing, sessions, progress, the Keeper and the
 WebSocket. See [its README](../backend/README.md).

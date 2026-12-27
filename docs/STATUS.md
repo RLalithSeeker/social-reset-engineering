@@ -20,6 +20,7 @@ second phone was a script that speaks the real protocol, written separately from
 | Focus | One stretch and Pomodoro with its break, ending early |
 | Emergency | Opens everything, and can be ended early |
 | Harder cases on the phone | One limit on two apps, switching apps within 150 ms, turning the phone, Accessibility or Usage access taken away, process killed during focus, damaged pairing link, no relay, first block after an update |
+| Nine simulated days on the emulator | Five minutes a day close the app after five minutes, midnight opens it again, also after days switched off; Insights show the right totals; a release build installed over it keeps the data and still closes |
 | Text at 1.5x and a 360 dp wide screen | Main screens usable; some need scrolling |
 
 ## Not checked
@@ -27,10 +28,12 @@ second phone was a script that speaks the real protocol, written separately from
 - Phones from other makers, above all those that stop background services.
 - On the phone: scanning a code with the camera, vibration, a restart, and days of normal use.
 - TalkBack from start to end.
-- A release build. It needs a relay address and a signing key.
+- A release build on a real phone. It needs a relay address and a signing key.
 
 ## Known gaps
 
+- When Android fails to start the app after a restart of the phone, limits hold again after a quarter of an hour at the latest, or as soon as
+  the app is opened (`WakeJob`). Seen on an emulator that was short of memory.
 - Picture-in-picture is not judged. Seeing it would need permission to read the screen's contents.
 - Removing a person tells their phone only if a request is open. Their requests are refused either way.
 - The Keeper's crisis answer offers to call 112, which is not the emergency number everywhere.
