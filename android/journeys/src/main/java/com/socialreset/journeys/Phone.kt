@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -38,8 +39,11 @@ object Phone {
     /** The app that gets closed. A calculator if there is one: nobody misses an alarm because of it. */
     val target: String = arguments.getString("target") ?: listOf(
         "com.google.android.calculator", "com.nothing.calculator", "com.android.calculator2", "com.google.android.deskclock",
-    ).first { context.packageManager.getLaunchIntentForPackage(it) != null }
+    ).let { installed(*it.toTypedArray()) }
     val targetName: String = nameOf(target)
+
+    /** The first of these that this phone has. */
+    fun installed(vararg apps: String): String = apps.first { context.packageManager.getLaunchIntentForPackage(it) != null }
 
     fun nameOf(app: String): String = context.packageManager.run { getApplicationLabel(getApplicationInfo(app, 0)).toString() }
 
@@ -77,6 +81,8 @@ object Phone {
             SystemClock.sleep(80)
         }
         before!!.let { device.click(it.centerX(), it.centerY()) }
+        // No finger is faster, and the app drops the second of two quick taps on one button.
+        SystemClock.sleep(600)
     }
 
     private fun scrollTo(text: String) = repeat(6) {
@@ -103,7 +109,8 @@ object Phone {
 
     /** Back closes the keyboard, but leaves the screen when no keyboard is open, as on an emulator. */
     fun hideKeyboard() {
-        if ("mInputShown=true" in device.executeShellCommand("dumpsys input_method")) device.pressBack()
+        SystemClock.sleep(400)
+        if (instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }) device.pressBack()
     }
 
     fun openOurs(fresh: Boolean = false) {
@@ -115,6 +122,8 @@ object Phone {
 
     fun tab(name: String) {
         openOurs(fresh = true)
+        // An app that is just being closed can slide over ours once more.
+        if (find(word(name), 5.0) == null) openOurs(fresh = true)
         tap(word(name))
     }
 
