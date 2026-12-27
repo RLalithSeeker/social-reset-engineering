@@ -82,7 +82,6 @@ fun TailBar(
     modifier: Modifier = Modifier,
     bands: Int = 9,
     color: Color? = null,
-    knotted: Boolean = false,
     description: String? = null,
 ) {
     val ribbon = remember { Ribbon() }
@@ -98,18 +97,9 @@ fun TailBar(
         val long = (size.width - 2 * inset) * grown.value
         if (long < 1f) return@Canvas
         ribbon.clear()
-        val knot = if (knotted) 7.dp.toPx() else 0f
-        val turnAt = inset + long - 3 * knot
         for (i in 0..16) {
             val u = i / 16f
-            ribbon.add(inset + u * (if (knotted) turnAt - inset else long), y + sin(u * 7) * 1.1f.dp.toPx())
-        }
-        if (knotted) {
-            for (i in 1..14) {
-                val a = PI.toFloat() / 2 - i / 14f * TAU
-                ribbon.add(turnAt + cos(a) * knot, y - knot * .5f + sin(a) * knot * .9f)
-            }
-            ribbon.add(inset + long, y)
+            ribbon.add(inset + u * long, y + sin(u * 7) * 1.1f.dp.toPx())
         }
         native { ribbon.draw(this, thick, (bands * grown.value).coerceAtLeast(.4f), flat = true, ink = ink, light = light) }
     }

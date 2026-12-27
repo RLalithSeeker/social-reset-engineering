@@ -502,7 +502,7 @@ private fun ColumnScope.Words(moment: Moment, ui: BlockUi) {
 private fun doorTitle(ui: BlockUi, cause: BlockCause): String = when (cause) {
     is BlockCause.LimitReached ->
         stringResource(if (cause.rule.minutesPerDay == 0) R.string.a_closed_today else R.string.a_used_up_today, ui.app.label)
-    is BlockCause.ScheduleActive -> stringResource(R.string.a_schedule_on, cause.rule.name, clockTime(cause.endsAtEpochSeconds))
+    is BlockCause.ScheduleActive -> stringResource(R.string.a_schedule_on, ui.app.label, clockTime(cause.endsAtEpochSeconds))
     is BlockCause.InFocus -> stringResource(R.string.a_in_focus)
 }
 
@@ -519,8 +519,7 @@ private fun causeText(ui: BlockUi, cause: BlockCause): String = when (cause) {
         }
     }
     is BlockCause.ScheduleActive ->
-        if (cause.rule.apps.size < 2) stringResource(R.string.a_schedule_closes, ui.app.label)
-        else stringResource(R.string.a_schedule_one_of, ui.app.label, cause.rule.apps.size)
+        stringResource(R.string.a_schedule_closes, cause.rule.name)
     is BlockCause.InFocus -> {
         val end = clockTime(ui.focusTick?.endsAt ?: ui.now)
         stringResource(

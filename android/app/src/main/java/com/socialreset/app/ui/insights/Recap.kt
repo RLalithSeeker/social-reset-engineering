@@ -58,6 +58,9 @@ internal fun buildRecap(week: WeekRecap, before: List<DaySummary>, peerPasses: I
     val complete = week.days.filter { it.date < today && it.totalSeconds > 0 }
     val cut = week.days.filter { it.emergencies > 0 }.map { it.date }
     val counts = countsOf(week.days)
+    // Today can still go wrong, so it is neither drawn nor counted as kept yet.
+    val kept = week.days.count { it.date < today && it.kept == true }
+    val todayKept = week.days.any { it.date == today && it.kept == true }
     return Recap(
         from = week.weekStart,
         to = minOf(end, today),
@@ -79,7 +82,7 @@ internal fun buildRecap(week: WeekRecap, before: List<DaySummary>, peerPasses: I
             ),
             listOfNotNull(
                 RecapLine.Cut(cut).takeIf { cut.isNotEmpty() },
-                RecapLine.Kept(week.keptDays, if (end >= today) week.streak else 0).takeIf { week.keptDays > 0 },
+                RecapLine.Kept(kept, if (end >= today) week.streak - (if (todayKept) 1 else 0) else 0).takeIf { kept > 0 },
             ),
             listOfNotNull(
                 RecapLine.CheckIns(counts).takeIf { counts.checkIns > 0 },

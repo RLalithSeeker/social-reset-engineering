@@ -14,7 +14,7 @@ an urge gets a **Hold**, and a paired friend can open the app for you. Every Pas
 - **Focus.** Timed sessions and Pomodoro rounds with chosen apps closed.
 - **People.** Pair with someone by QR code. They can vouch for you when an app is closed.
 - **Insights.** Screen time by day and app, check-ins, kept days and a weekly recap.
-- **Emergency.** Always available: call for help, or open everything for a few minutes.
+- **Emergency.** Always available: opens everything for 30 minutes up to a day, no questions asked.
 
 ## Who decides
 
@@ -28,8 +28,8 @@ The phone does. That rule shapes the whole design:
 - A friend's Pass is signed on their phone and checked on yours. The server passes it along and
   cannot make one.
 
-If you turn the AI on, your check-in messages, the name of the closed app, your instructions,
-goals and approved notes go through the relay to [Groq](https://groq.com). Screen time does not.
+If you turn the AI on, your messages to the Keeper (check-ins and talks), the name of the closed
+app, your instructions, goals and approved notes go through the relay to [Groq](https://groq.com). Screen time does not.
 
 ## Build and run
 
@@ -67,7 +67,8 @@ notice when a limited app opens). It reads the name of the app in front, not wha
 ## Known limits
 
 - It helps someone who wants help. Anyone can turn off the accessibility service or uninstall it.
-- Changing the phone's clock can make a Pass last longer.
+- Setting the phone's date forward starts a new day for daily limits.
+- An app that keeps playing in picture-in-picture is not noticed until it is opened again.
 - Android may deliver a request from a friend late while the phone is asleep.
 - Tested on an Android 16 emulator, not yet on phones from different makers.
 - Not a medical product.

@@ -94,7 +94,7 @@ class InsightsTest {
 
             Tuesday was the longest day, 1h 30m. Monday was the shortest, 1h 00m.
 
-            That makes 3 kept days this week, and 5 in a row.
+            That makes 2 kept days this week, and 4 in a row.
 
             Someone vouched for you 1 time.
             """.trimIndent(),

@@ -83,7 +83,7 @@
     <!-- Emergency -->
     <string name="a_emergency_title">Emergency pass</string>
     <string name="a_emergency_headline">Open everything, no questions.</string>
-    <string name="a_emergency_cost">It is written in your record, and today will not add to your kept days. That is all that happens.</string>
+    <string name="a_emergency_cost">It is written in your record, and the days it covers do not add to your kept days. That is all that happens.</string>
     <string name="a_emergency_open_for">Open for %1$s</string>
     <string name="a_until">until %1$s</string>
     <string name="a_until_tomorrow">until tomorrow, %1$s</string>
@@ -95,9 +95,8 @@
     <string name="a_used_of_midnight">%1$s. It opens again at midnight.</string>
     <string name="a_used_of_min">%1$d of %2$d min</string>
     <string name="a_used_of">%1$s of %2$s</string>
-    <string name="a_schedule_on">%1$s is on until %2$s.</string>
-    <string name="a_schedule_closes">It closes %1$s.</string>
-    <string name="a_schedule_one_of">%1$s is one of %2$d apps it closes.</string>
+    <string name="a_schedule_on">%1$s is closed until %2$s.</string>
+    <string name="a_schedule_closes">Your schedule “%1$s” is on.</string>
     <string name="a_in_focus">You are in a Focus session.</string>
     <string name="a_focus_opens">%1$s opens when %2$s ends at %3$s.</string>
     <string name="a_focus_opens_round">%1$s opens when this round of %2$s ends at %3$s.</string>

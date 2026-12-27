@@ -157,7 +157,7 @@ fun LimitsScreen(
                 title = stringResource(R.string.b_limit),
                 detail = stringResource(R.string.b_limits_add_limit_detail),
                 onClick = { adding = false; onNewLimit() },
-                below = { TailBar(1f, Modifier.padding(vertical = 8.dp), knotted = true) },
+                below = { TailBar(1f, Modifier.padding(vertical = 8.dp)) },
             )
             Hairline()
             ListRow(
@@ -217,7 +217,7 @@ private fun LimitCard(row: LimitRow, modifier: Modifier, onClick: () -> Unit, on
     }
     if (row.enabled) {
         val closed = row.status == LimitStatus.UsedUp || row.status == LimitStatus.AlwaysClosed
-        TailBar(row.fraction, Modifier.padding(top = 12.dp), knotted = closed)
+        TailBar(row.fraction, Modifier.padding(top = 12.dp))
     }
 }
 

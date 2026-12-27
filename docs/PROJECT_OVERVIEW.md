@@ -9,7 +9,7 @@ That protocol is still in use. The rules, the Keeper and the screens below are f
    records, so an app that was already open is noticed too.
 2. `EnforcementController` collects the rules, today's usage, Passes, Holds and the focus session.
    `PolicyEngine` turns them into allow or block. It also says when to look again, so an app closes
-   in the middle of use when its time is up.
+   in the middle of use when its time is up. In split screen every visible app is judged.
 3. On a block, `BlockOverlayActivity` covers the app. Every way out except a Pass leads to the
    home screen.
 
@@ -32,7 +32,7 @@ After 23:00, and when an app is opened again and again, everything but a real ne
 step stricter. When the phone matches words itself and finds none it
 knows, it asks before it holds.
 
-Emergency Passes open everything for a few minutes and never depend on the Keeper.
+Emergency Passes open everything for 30 minutes up to a day and never depend on the Keeper.
 
 ## People
 
@@ -43,16 +43,16 @@ Emergency Passes open everything for a few minutes and never depend on the Keepe
 - **Vouching.** The request, the answer and the grant are signed with keys that stay in the Android
   Keystore. The phone checks the sender, order, age, signature, app, rule and length of a grant,
   and accepts it once. A grant lasts at most 30 minutes.
-- **Sharing progress** is off by default. It sends weekly counts, never screen time.
+- **Sharing progress** is off by default. It sends weekly counts and the total focus time, never screen time.
 
 ## What leaves the phone
 
 | Data | Where to | When |
 |---|---|---|
-| Device id, public key, chosen name | Relay | Pairing or AI in use |
+| Device id, public key, chosen name (the phone model until you choose one) | Relay | Pairing or AI in use |
 | Closed app's name and package, minutes asked | Relay and the friend you ask | You ask a friend |
-| Weekly counts of sessions, Holds, Passes, check-ins, streak | Relay and paired people | You turned sharing on |
-| Check-in messages, closed app's name and reason, instructions, goals, approved notes, Keeper settings, hour | Relay, then Groq | You turned AI answers on |
+| Weekly focus time and counts of sessions, Holds, Passes, check-ins, streak | Relay and paired people | You turned sharing on |
+| Messages to the Keeper (check-ins and talks), closed app's name and reason, instructions, goals, approved notes, Keeper settings, hour | Relay, then Groq | You turned AI answers on |
 
 The relay neither stores nor logs Keeper messages. Device transfer and backup leave the app's data out.
 

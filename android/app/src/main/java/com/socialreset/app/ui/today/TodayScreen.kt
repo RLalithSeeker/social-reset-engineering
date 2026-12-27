@@ -270,7 +270,7 @@ private fun LimitCard(line: LimitLine, look: KeeperLook, modifier: Modifier, onC
             }
         }
     }
-    TailBar(line.fraction.coerceIn(0f, 1f), Modifier.padding(top = 12.dp), knotted = closed)
+    TailBar(line.fraction.coerceIn(0f, 1f), Modifier.padding(top = 12.dp))
 }
 
 @Composable
