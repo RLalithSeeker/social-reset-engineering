@@ -59,6 +59,8 @@ class InsightsRepositoryTest {
         insights.recordProtectionOn()
         nextDay()
         assertEquals(1, insights.streak())
+        // The phone was used, but nothing was watching.
+        usage.days = mapOf(monday.plusDays(3) to mapOf("a" to 100L))
         nextDay(protected = false)
         nextDay()
         assertEquals(1, insights.streak())

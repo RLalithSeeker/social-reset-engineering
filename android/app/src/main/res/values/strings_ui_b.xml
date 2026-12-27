@@ -27,14 +27,11 @@
 
     <!-- Limits -->
     <string name="b_limits">Limits</string>
-    <string name="b_limits_add">Add limit or schedule</string>
-    <string name="b_limits_add_title">Add a rule</string>
+    <string name="b_limits_add">Limit another app</string>
     <string name="b_limits_daily">Daily limits</string>
     <string name="b_limits_schedules">Schedules</string>
     <string name="b_limit">Daily limit</string>
-    <string name="b_limits_add_limit_detail">Minutes per day, then the Keeper steps in.</string>
     <string name="b_schedule">Schedule</string>
-    <string name="b_limits_add_schedule_detail">Closed between two times.</string>
     <string name="b_limits_broken">Limits are not working.</string>
     <string name="b_limits_broken_usage">Social Reset lost Usage access.</string>
     <string name="b_limits_broken_accessibility">Social Reset lost Accessibility access.</string>
@@ -46,8 +43,6 @@
         <item quantity="one">%1$d rule is keeping apps closed.</item>
         <item quantity="other">%1$d rules are keeping apps closed.</item>
     </plurals>
-    <string name="b_limits_new_limit">New daily limit</string>
-    <string name="b_limits_new_schedule">New schedule</string>
     <string name="b_not_enforced">Not closed, protection is off</string>
     <string name="b_limit_not_today">Not today. %1$s</string>
     <string name="b_limit_always_closed">Closed all day</string>
@@ -351,6 +346,12 @@
     <string name="b_permission_usage_text">To count minutes. It sees app names and times, not what you do inside.</string>
     <string name="b_permission_accessibility">Accessibility</string>
     <string name="b_permission_accessibility_text">To notice when a limited app opens. It does not read the screen.</string>
+    <string name="b_accessibility_title">What Accessibility is for</string>
+    <string name="b_accessibility_uses">Social Reset uses Android\'s Accessibility service to see which app is in front. That is how it closes an app when your limit, schedule or focus session says so.</string>
+    <string name="b_accessibility_never">It does not read what is on your screen, what you type, or your messages.</string>
+    <string name="b_accessibility_stays">What it sees stays on this phone. An app\'s name leaves it only when you ask a friend about that app.</string>
+    <string name="b_accessibility_agree">Agree and open settings</string>
+    <string name="b_accessibility_not_now">Not now</string>
     <string name="b_permission_notifications">Notifications</string>
     <string name="b_permission_notifications_text">To tell you when a person answers.</string>
     <string name="b_permission_allow">Allow</string>
@@ -425,7 +426,6 @@
     <string name="b_onboarding_wake">Wake the Keeper</string>
     <string name="b_permissions_open">The Keeper, its lock still open</string>
     <string name="b_permissions_shut">The Keeper, its lock closed</string>
-    <string name="b_cloud_title">May an AI help %1$s answer?</string>
     <string name="b_cloud_short">May an AI from Groq help %1$s answer?</string>
     <string name="b_cloud_what">What is sent?</string>
     <string name="b_cloud_sent">If you say yes, this goes through our server to Groq, a third-party AI service: what you type to %1$s with the messages before it since you said yes, the blocked app’s name and why it is closed, your instructions, goals and approved notes, your Keeper’s settings and the hour of the day.</string>
@@ -434,10 +434,36 @@
     <string name="b_cloud_yes">Use the AI</string>
     <string name="b_cloud_no">Phone only</string>
     <string name="b_cloud_later">You can change this at any time in the Keeper tab.</string>
-    <string name="b_cloud_switch">AI answers</string>
-    <string name="b_cloud_on">On. Replies come from Groq, through our server.</string>
-    <string name="b_cloud_off">Off. Replies come from this phone only.</string>
     <string name="b_limit_usual_mark">your usual</string>
     <string name="b_first_week_day">Day %1$d of 7</string>
     <string name="b_first_week_text">Every day adds one band. When it is rolled up, your first week is here.</string>
+    <string name="b_limits_first">Choose an app</string>
+    <string name="b_kind_question">When should %1$s close?</string>
+    <string name="b_kind_limit">After some minutes a day</string>
+    <string name="b_kind_limit_text">Say, 30 minutes. Use them whenever you like. When they are used up, it closes until midnight.</string>
+    <string name="b_kind_schedule">At certain hours</string>
+    <string name="b_kind_schedule_text">Say, from 9:00 to 13:00. It is closed between those times, no matter how little you used it.</string>
+    <string name="b_guide">How it works</string>
+    <string name="b_guide_open">How does this work?</string>
+    <string name="b_guide_new">New here? See how it works</string>
+    <string name="b_guide_new_text">Six short parts, about a minute.</string>
+    <string name="b_guide_limit">Daily limit</string>
+    <string name="b_guide_limit_text">You choose how many minutes a day an app may take. When they are used up, the app closes. At midnight you get new ones.</string>
+    <string name="b_guide_schedule">Schedule</string>
+    <string name="b_guide_schedule_text">You choose the hours when an app stays closed, such as study time or the night. Outside them it opens as usual.</string>
+    <string name="b_guide_closed">When an app is closed</string>
+    <string name="b_guide_closed_text">You can tell the Keeper why you need it. A good reason gets a Pass, which opens the app for a few minutes. Out of habit or boredom, the Keeper asks you to hold on first.</string>
+    <string name="b_guide_focus">Focus</string>
+    <string name="b_guide_focus_text">Closes the apps you choose while you work on one thing, starting now. You can add breaks.</string>
+    <string name="b_guide_people">People</string>
+    <string name="b_guide_people_text">Pair with someone you trust. When an app is closed, you can ask them to open it, and they decide.</string>
+    <string name="b_guide_emergency">Emergency</string>
+    <string name="b_guide_emergency_text">Opens everything at once, with no questions. Calls and Settings are never closed.</string>
+    <string name="b_answers">Where answers come from</string>
+    <string name="b_answers_phone">On this phone</string>
+    <string name="b_answers_phone_text">Works without internet. What you write stays here.</string>
+    <string name="b_answers_online">Online AI</string>
+    <string name="b_answers_online_text">Longer answers, over the internet.</string>
+    <string name="b_answers_soon">Coming soon</string>
+    <string name="b_answers_chosen">%1$s, chosen</string>
 </resources>

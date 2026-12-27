@@ -4,12 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.socialreset.app.core.logging.Log
-import com.socialreset.app.keeper.KeeperRepository
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.rules.Rule
 import com.socialreset.app.rules.RuleRepository
-import com.socialreset.app.ui.keeper.setCloud
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class OnboardingStep { WELCOME, APPS, MINUTES, KEEPER, PERMISSIONS }
+enum class OnboardingStep { WELCOME, APPS, MINUTES, PERMISSIONS }
 
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
@@ -28,7 +26,6 @@ data class OnboardingUiState(
 
 class OnboardingViewModel(
     private val rules: RuleRepository,
-    private val keeper: KeeperRepository,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
@@ -62,9 +59,6 @@ class OnboardingViewModel(
             )
         }
     }
-
-    /** Both answers lead on. */
-    fun setCloud(allowed: Boolean) = store { keeper.setCloud(allowed) }
 
     /** The next step comes only when this one is saved. */
     private fun store(save: suspend () -> Unit) {

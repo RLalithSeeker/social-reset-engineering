@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/** Answers written by an AI service on the internet. The code is ready, the service is not: until then nobody is asked and nothing is sent. */
+const val ONLINE_ANSWERS = false
+
 interface KeeperRepository {
     val profile: Flow<KeeperProfile>
     suspend fun save(profile: KeeperProfile)
@@ -24,13 +27,15 @@ interface KeeperRepository {
 class KeeperRepositoryImpl(
     private val dao: KeeperDao,
     private val timeSource: TimeSource,
+    private val online: Boolean = ONLINE_ANSWERS,
 ) : KeeperRepository {
     override val profile: Flow<KeeperProfile> = dao.observe(PROFILE).distinctUntilChanged().map { raw ->
         raw?.let { runCatching { JSON.decodeFromString<KeeperProfile>(it) }.getOrNull() }?.normalized() ?: KeeperProfile()
-    }
+    }.map { if (online) it else it.copy(cloud = false) }
 
     override suspend fun save(profile: KeeperProfile) =
-        dao.put(SettingEntity(PROFILE, JSON.encodeToString(profile.normalized())))
+        // Unanswered rather than no, so that everybody is asked once it exists.
+        dao.put(SettingEntity(PROFILE, JSON.encodeToString((if (online) profile else profile.copy(cloud = null)).normalized())))
 
     override val notes: Flow<List<MemoryNote>> =
         dao.observeNotes().map { rows -> rows.map { MemoryNote(it.id, it.text, it.createdAt) } }

@@ -45,6 +45,7 @@ import com.socialreset.app.ui.crew.TailMode
 import com.socialreset.app.ui.crew.TailWindow
 import com.socialreset.app.ui.insights.LimitedShare
 import com.socialreset.app.ui.kit.Body
+import com.socialreset.app.ui.kit.ListRow
 import com.socialreset.app.ui.kit.OnResume
 import com.socialreset.app.ui.kit.PlainCard
 import com.socialreset.app.ui.kit.PrimaryButton
@@ -87,6 +88,8 @@ class TodayActions(
     val onEndPass: (String) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onAnswerNote: (Boolean) -> Unit = {},
+    /** Null once the guide was opened. */
+    val onGuide: (() -> Unit)? = null,
 )
 
 @Composable
@@ -94,6 +97,7 @@ fun TodayRoute(
     onInsights: () -> Unit,
     onFixPermissions: () -> Unit,
     onNewLimit: () -> Unit,
+    onGuide: () -> Unit,
     onEditLimit: (String) -> Unit,
     onEditSchedule: (String) -> Unit,
 ) {
@@ -105,6 +109,7 @@ fun TodayRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val guideSeen by UiPrefs.of(context).guideSeen.collectAsStateWithLifecycle()
     OnResume(viewModel::refresh)
     TodayScreen(
         state,
@@ -112,6 +117,7 @@ fun TodayRoute(
         TodayActions(
             onInsights, onFixPermissions, onNewLimit, onEditLimit, onEditSchedule,
             onEndPass = viewModel::endPass, onRetry = viewModel::refresh, onAnswerNote = viewModel::answerNote,
+            onGuide = onGuide.takeUnless { guideSeen },
         ),
     )
 }
@@ -190,6 +196,11 @@ private fun Loaded(ui: TodayUi, look: KeeperLook, actions: TodayActions) {
             )
         }
         ui.note?.let { PlainCard { RememberQuestion(it, false, actions.onAnswerNote) } }
+    }
+    actions.onGuide?.let {
+        PlainCard(Modifier.padding(top = 16.dp)) {
+            ListRow(stringResource(R.string.b_guide_new), detail = stringResource(R.string.b_guide_new_text), onClick = it, chevron = true)
+        }
     }
     if (!ui.hasRules) FirstLimit(look, actions.onNewLimit)
     if (ui.limits.isNotEmpty()) {

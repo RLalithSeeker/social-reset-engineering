@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,18 +33,15 @@ import com.socialreset.app.ui.crew.TailBar
 import com.socialreset.app.ui.crew.TailMode
 import com.socialreset.app.ui.crew.TailWindow
 import com.socialreset.app.ui.crew.rememberAppItem
-import com.socialreset.app.ui.kit.Hairline
 import com.socialreset.app.ui.kit.IconLook
-import com.socialreset.app.ui.kit.ListRow
 import com.socialreset.app.ui.kit.OnResume
-import com.socialreset.app.ui.kit.OutlineButton
 import com.socialreset.app.ui.kit.PlainCard
 import com.socialreset.app.ui.kit.PrimaryButton
+import com.socialreset.app.ui.kit.QuietButton
 import com.socialreset.app.ui.kit.SectionTitle
 import com.socialreset.app.ui.kit.Skeleton
 import com.socialreset.app.ui.kit.Small
 import com.socialreset.app.ui.kit.SrIconButton
-import com.socialreset.app.ui.kit.SrSheet
 import com.socialreset.app.ui.kit.SrSwitch
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
@@ -64,8 +58,8 @@ import com.socialreset.app.ui.today.rememberOwnLook
 
 @Composable
 fun LimitsRoute(
-    onNewLimit: () -> Unit,
-    onNewSchedule: () -> Unit,
+    onNew: () -> Unit,
+    onGuide: () -> Unit,
     onEditLimit: (id: String) -> Unit,
     onEditSchedule: (id: String) -> Unit,
     onFixPermissions: () -> Unit,
@@ -82,27 +76,26 @@ fun LimitsRoute(
     }
     OnResume { viewModel.refresh() }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LimitsScreen(state, rememberOwnLook(), onNewLimit, onNewSchedule, onEditLimit, onEditSchedule, onFixPermissions, viewModel::setEnabled)
+    LimitsScreen(state, rememberOwnLook(), onNew, onGuide, onEditLimit, onEditSchedule, onFixPermissions, viewModel::setEnabled)
 }
 
 @Composable
 fun LimitsScreen(
     state: LimitsUiState,
     look: KeeperLook,
-    onNewLimit: () -> Unit,
-    onNewSchedule: () -> Unit,
+    onNew: () -> Unit,
+    onGuide: () -> Unit,
     onEditLimit: (String) -> Unit,
     onEditSchedule: (String) -> Unit,
     onFixPermissions: () -> Unit,
     onSetEnabled: (String, Boolean) -> Unit,
 ) {
-    var adding by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.b_limits)
     TabScreen(
         title = title,
         actions = {
             if (!state.loading && !state.isEmpty) {
-                SrIconButton(R.drawable.ic_plus, stringResource(R.string.b_limits_add), { adding = true }, look = IconLook.Madder)
+                SrIconButton(R.drawable.ic_plus, stringResource(R.string.b_limits_add), onNew, look = IconLook.Madder)
             }
         },
         field = Field.Limits,
@@ -124,8 +117,8 @@ fun LimitsScreen(
         when {
             state.loading -> LimitsSkeleton(rememberDelayed(true))
             state.isEmpty -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton(stringResource(R.string.b_limits_new_limit), onNewLimit, Modifier.fillMaxWidth())
-                OutlineButton(stringResource(R.string.b_limits_new_schedule), onNewSchedule, Modifier.fillMaxWidth())
+                PrimaryButton(stringResource(R.string.b_limits_first), onNew, Modifier.fillMaxWidth())
+                QuietButton(stringResource(R.string.b_guide_open), onGuide)
             }
             else -> {
                 if (state.limits.isNotEmpty()) {
@@ -147,25 +140,8 @@ fun LimitsScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                QuietButton(stringResource(R.string.b_guide_open), onGuide, Modifier.padding(top = 16.dp, bottom = 24.dp))
             }
-        }
-    }
-    if (adding) {
-        SrSheet(onDismiss = { adding = false }, title = stringResource(R.string.b_limits_add_title)) {
-            ListRow(
-                title = stringResource(R.string.b_limit),
-                detail = stringResource(R.string.b_limits_add_limit_detail),
-                onClick = { adding = false; onNewLimit() },
-                below = { TailBar(1f, Modifier.padding(vertical = 8.dp)) },
-            )
-            Hairline()
-            ListRow(
-                title = stringResource(R.string.b_schedule),
-                detail = stringResource(R.string.b_limits_add_schedule_detail),
-                onClick = { adding = false; onNewSchedule() },
-                below = { TailWindow(9 * 60, 13 * 60, Modifier.padding(vertical = 8.dp)) },
-            )
         }
     }
 }

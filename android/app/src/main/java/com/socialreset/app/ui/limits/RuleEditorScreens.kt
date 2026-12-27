@@ -79,26 +79,22 @@ import com.socialreset.app.ui.today.rememberContainer
 import com.socialreset.app.ui.today.rememberOwnLook
 
 @Composable
-fun LimitEditorRoute(ruleId: String?, picked: List<AppRef>?, onPickApps: (current: List<AppRef>) -> Unit, onClose: () -> Unit) =
-    RuleEditorRoute(RuleKind.LIMIT, ruleId, picked, onPickApps, onClose)
-
-@Composable
-fun ScheduleEditorRoute(ruleId: String?, picked: List<AppRef>?, onPickApps: (current: List<AppRef>) -> Unit, onClose: () -> Unit) =
-    RuleEditorRoute(RuleKind.SCHEDULE, ruleId, picked, onPickApps, onClose)
-
-@Composable
-private fun RuleEditorRoute(
+fun RuleEditorRoute(
     kind: RuleKind,
     ruleId: String?,
+    /** What a new rule starts with. */
+    apps: List<AppRef>,
     picked: List<AppRef>?,
     onPickApps: (List<AppRef>) -> Unit,
-    onClose: () -> Unit,
+    /** Saved or deleted. */
+    onDone: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    val viewModel = containerViewModel { container, saved -> RuleEditorViewModel(kind, ruleId, container.ruleRepository, saved) }
+    val viewModel = containerViewModel { container, saved -> RuleEditorViewModel(kind, ruleId, container.ruleRepository, saved, apps) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val resources = LocalContext.current.resources
     LaunchedEffect(picked) { picked?.let(viewModel::applyPicked) }
-    LaunchedEffect(state.finished) { if (state.finished) onClose() }
+    LaunchedEffect(state.finished) { if (state.finished) onDone() }
     val container = rememberContainer()
     val averages by produceState(emptyMap<String, Long>(), container) { container?.let { value = it.lastWeekAverages() } }
     RuleEditorScreen(
@@ -113,7 +109,7 @@ private fun RuleEditorRoute(
         },
         onSave = { viewModel.save(resources.appNames(state.draft?.apps.orEmpty().map { it.label })) },
         onDelete = viewModel::delete,
-        onBack = onClose,
+        onBack = onBack,
     )
 }
 

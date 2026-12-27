@@ -53,8 +53,6 @@ import com.socialreset.app.ui.crew.TailProgress
 import com.socialreset.app.ui.crew.look
 import com.socialreset.app.ui.crew.rememberAppItem
 import com.socialreset.app.ui.crew.rememberKeeperState
-import com.socialreset.app.ui.keeper.CloudAnswers
-import com.socialreset.app.ui.keeper.CloudFacts
 import com.socialreset.app.ui.kit.AppIconStack
 import com.socialreset.app.ui.kit.Body
 import com.socialreset.app.ui.kit.Feel
@@ -86,7 +84,7 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun OnboardingRoute(onFinished: () -> Unit, onHaveCode: () -> Unit) {
-    val viewModel = containerViewModel { container, saved -> OnboardingViewModel(container.ruleRepository, container.keeperRepository, saved) }
+    val viewModel = containerViewModel { container, saved -> OnboardingViewModel(container.ruleRepository, saved) }
     val picker = containerViewModel { container, saved -> AppPickerViewModel.create(container, saved, emptyList()) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val apps by picker.state.collectAsStateWithLifecycle()
@@ -115,7 +113,6 @@ fun OnboardingRoute(onFinished: () -> Unit, onHaveCode: () -> Unit) {
                 onBack = viewModel::back,
                 look = look,
             )
-            OnboardingStep.KEEPER -> KeeperStep(state, viewModel::setCloud, viewModel::back, look)
             OnboardingStep.PERMISSIONS -> PermissionsStep(viewModel::back, onFinished, look)
         }
     }
@@ -287,27 +284,6 @@ fun MinutesStep(
         Spacer(Modifier.height(16.dp))
         Body(stringResource(if (apps.size > 1) R.string.b_onboarding_after_shared else R.string.b_onboarding_after))
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-/** The Keeper asks before anything typed to it may leave the phone. Two equal answers, and both go on. */
-@Composable
-fun KeeperStep(state: OnboardingUiState, onCloud: (Boolean) -> Unit, onBack: () -> Unit, look: KeeperLook = Personality.GENTLE.look) {
-    val name = stringResource(R.string.b_keeper)
-    StepPage(
-        OnboardingStep.KEEPER, onBack, field = Field.People,
-        dock = {
-            if (state.saveFailed) {
-                Strip(StripKind.Problem, stringResource(R.string.b_save_failed), text = stringResource(R.string.b_save_failed_text))
-                Spacer(Modifier.height(12.dp))
-            }
-            CloudAnswers(onCloud, enabled = !state.saving)
-        },
-    ) {
-        Keeper(look, Modifier.align(Alignment.CenterHorizontally).size(144.dp, 180.dp), mood = Mood.Listen)
-        Headline(stringResource(R.string.b_cloud_title, name), Modifier.padding(top = 16.dp, bottom = 12.dp))
-        CloudFacts(name)
-        Body(stringResource(R.string.b_cloud_later), Modifier.padding(top = 10.dp, bottom = 16.dp))
     }
 }
 

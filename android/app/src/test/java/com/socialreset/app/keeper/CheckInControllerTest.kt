@@ -35,7 +35,7 @@ class CheckInControllerTest {
     private val time = FakeTimeSource(wallSeconds = epoch("2026-09-07T14:00:00"))
     private val db = testDatabase()
     private val passes = PassManager(db.passDao(), time)
-    private val keeper = KeeperRepositoryImpl(db.keeperDao(), time).also { runBlocking { it.save(KeeperProfile(cloud = true)) } }
+    private val keeper = KeeperRepositoryImpl(db.keeperDao(), time, online = true).also { runBlocking { it.save(KeeperProfile(cloud = true)) } }
     private val cause = BlockCause.LimitReached(DailyLimit("Chat", listOf(CHAT), 30), 1800)
 
     private val requests = mutableListOf<Map<String, Any?>>()
@@ -263,5 +263,14 @@ class CheckInControllerTest {
         assertEquals(talk.messages.value, talk().messages.value)
         talk.clear()
         assertEquals(emptyList<ChatMessage>(), talk().messages.value)
+    }
+
+    @Test
+    fun `while the online way is not offered, an old yes counts as no and nobody is asked`() = runTest {
+        keeper.save(KeeperProfile(cloud = true))
+        val today = KeeperRepositoryImpl(db.keeperDao(), time, online = false)
+        assertEquals(false, today.profile.first().cloud)
+        today.save(today.profile.first())
+        assertEquals("everybody is asked once it exists", null, keeper.profile.first().cloud)
     }
 }

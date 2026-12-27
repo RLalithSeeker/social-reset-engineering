@@ -6,6 +6,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/** Where release builds look for the relay: `-PrelayHost=relay.example.org`. Without it, pairing cannot work. */
+val relayHost = providers.gradleProperty("relayHost").getOrElse("relay.invalid")
+
 android {
     namespace = "com.socialreset.app"
     compileSdk = 35
@@ -24,6 +27,18 @@ android {
         buildConfigField("String", "RELAY_WS_URL", "\"ws://localhost:8099\"")
     }
 
+    signingConfigs {
+        // The real key lives outside the repository. Losing it means no more updates for anybody who installed the app.
+        System.getenv("SR_KEYSTORE")?.let { path ->
+            create("release") {
+                storeFile = file(path)
+                storePassword = System.getenv("SR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SR_KEY_ALIAS") ?: "social-reset"
+                keyPassword = System.getenv("SR_KEY_PASSWORD") ?: System.getenv("SR_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
@@ -31,9 +46,11 @@ android {
         }
         release {
             isMinifyEnabled = true
+            // The debug key is good enough to hand a build to a friend. Google Play refuses it.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "RELAY_BASE_URL", "\"https://relay.invalid\"")
-            buildConfigField("String", "RELAY_WS_URL", "\"wss://relay.invalid\"")
+            buildConfigField("String", "RELAY_BASE_URL", "\"https://$relayHost\"")
+            buildConfigField("String", "RELAY_WS_URL", "\"wss://$relayHost\"")
         }
     }
 

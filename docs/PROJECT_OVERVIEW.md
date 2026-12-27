@@ -12,9 +12,9 @@
 
 ## A check-in
 
-The reason gets one of four labels: need, break, vague or urge. The label comes from the AI if the
-user allowed it and it answers in time, otherwise from a small trained sorter on the phone
-([how it is made](../training/README.md)). `KeeperPolicy`
+The reason gets one of four labels: need, break, vague or urge. The label comes from a small
+trained sorter on the phone ([how it is made](../training/README.md)). Online AI answers exist in the code
+but are switched off (`ONLINE_ANSWERS`), so nobody is offered them yet. `KeeperPolicy`
 then looks up the answer from the label, the strictness (1 to 5), the hour, today's Passes and
 how often the app was reopened.
 
@@ -47,10 +47,10 @@ Emergency Passes open everything for 30 minutes up to a day and never depend on 
 
 | Data | Where to | When |
 |---|---|---|
-| Device id, public key, chosen name (the phone model until you choose one) | Relay | Pairing or AI in use |
+| Device id, public key, chosen name (the phone model until you choose one) | Relay | Pairing in use |
 | Closed app's name and package, minutes asked | Relay and the friend you ask | You ask a friend |
 | Weekly focus time and counts of sessions, Holds, Passes, check-ins, streak | Relay and paired people | You turned sharing on |
-| Messages to the Keeper (check-ins and talks), closed app's name and reason, instructions, goals, approved notes, Keeper settings, hour | Relay, then Groq | You turned AI answers on |
+| Messages to the Keeper (check-ins and talks), closed app's name and reason, instructions, goals, approved notes, Keeper settings, hour | Relay, then Groq | Never yet: online AI is switched off |
 
 The relay neither stores nor logs Keeper messages. Device transfer and backup leave the app's data out.
 

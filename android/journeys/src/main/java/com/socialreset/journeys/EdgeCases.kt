@@ -46,19 +46,14 @@ class EdgeCases {
 
     private fun newRule(kind: String, vararg apps: String) {
         tab("a_limits")
-        if (find(word("b_limits_empty_title"), 1.0) != null) {
-            tap(word(if (kind == "b_limit") "b_limits_new_limit" else "b_limits_new_schedule"))
-        } else {
-            tap(word("b_limits_add"))
-            tap(word(kind))
-        }
-        tap(word("b_picker_title"))
+        tap(word(if (find(word("b_limits_empty_title"), 1.0) != null) "b_limits_first" else "b_limits_add"))
         apps.forEach {
             type(nameOf(it).lowercase())
             device.pressBack()
             tap(nameOf(it))
         }
         tap(count("b_picker_use", apps.size, apps.size))
+        tap(word(kind))
     }
 
     private fun say(text: String) {
@@ -147,6 +142,17 @@ class EdgeCases {
             tab("a_today")
             see(word("a_limits_not_working"))
             picture("e06_off")
+            // Google Play's rule: explained and agreed to before Android's settings open.
+            tap(word("a_fix_it"))
+            tap(word("b_permission_allow"))
+            see(word("b_accessibility_title"))
+            picture("e06_explained")
+            tap(word("b_accessibility_not_now"))
+            SystemClock.sleep(1_000)
+            assertEquals("Settings opened without a yes", APP, front())
+            tap(word("b_permission_allow"))
+            tap(word("b_accessibility_agree"))
+            assertTrue("Settings did not open, in front: ${front()}", waitFront("com.android.settings", 8))
         } finally {
             shell("settings put secure enabled_accessibility_services $all")
         }
@@ -242,6 +248,42 @@ class EdgeCases {
         assertTrue("The limit passed and nothing happened", waitFront(APP, 330))
         see(word("a_used_up_today", nameOf(THREE)))
         android.util.Log.i("Journeys", "Closed after ${(SystemClock.elapsedRealtime() - start) / 1000} s in the app")
+    }
+
+    @Test
+    fun e12_theGuideAndWhereAnswersComeFrom() {
+        tab("a_today")
+        tap(word("b_guide_new"))
+        see(word("b_guide_limit"))
+        picture("e12_guide")
+        device.pressBack()
+        SystemClock.sleep(1_000)
+        assertEquals("The guide is still offered as new", null, find(word("b_guide_new"), 1.0))
+        tab("a_limits")
+        tap(word("b_limits_add"))
+        type(nameOf(THREE).lowercase())
+        device.pressBack()
+        tap(nameOf(THREE))
+        tap(count("b_picker_use", 1, 1))
+        see(word("b_kind_limit"))
+        picture("e12_how")
+        tab("a_keeper")
+        repeat(6) { if (find(word("b_answers_soon"), 1.0) == null) device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 20) }
+        see(word("b_answers_soon"))
+        picture("e12_answers")
+    }
+
+    /** Not one of the numbered cases: the first day of a run over several days. */
+    @Test
+    fun fiveMinutesOfClock() {
+        newRule("b_limit", THREE)
+        tap(word("b_min", 15))
+        repeat(2) {
+            tap(word("a_less", word("b_minutes_a_day")))
+            SystemClock.sleep(400)
+        }
+        tap(word("b_limit_set", word("b_min", 5)))
+        see(word("b_limits_add"))
     }
 
     @Test

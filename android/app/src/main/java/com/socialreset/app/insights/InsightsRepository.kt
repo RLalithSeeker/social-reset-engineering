@@ -140,12 +140,16 @@ class InsightsRepository(
         val broken = journal.protectionDays().associate { LocalDate.parse(it.date) to it.broken }
         val first = broken.keys.minOrNull() ?: return { null }
         val today = today()
+        // Nobody touched the phone, or it was off: nothing ran, and nothing needed to.
+        val unseen = generateSequence(first) { it.plusDays(1) }.takeWhile { it < today }.filter { it !in broken }.toList()
+        val resting = if (unseen.isEmpty() || !usage.hasAccess()) emptySet()
+        else usage.dailySeconds(unseen.first(), unseen.last()).filterValues { it.isNotEmpty() }.keys.let { unseen.toSet() - it }
         val emergencies = passes.issuedBetween(first.epoch(), today.plusDays(1).epoch())
             .filter { it.source == PassSource.EMERGENCY }
             .flatMap { pass -> generateSequence(pass.issuedAt.date()) { it.plusDays(1) }.takeWhile { it <= maxOf(pass.issuedAt, pass.expiresAt - 1).date() } }
             .toSet()
         return { date ->
-            if (date < first || date > today) null else broken[date] == false && date !in emergencies
+            if (date < first || date > today) null else (broken[date] == false || date in resting) && date !in emergencies
         }
     }
 

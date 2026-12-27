@@ -63,7 +63,6 @@ class Journeys {
             tap(targetName)
             tap(count("b_onboarding_next", 1, 1))
             tap(word("b_onboarding_set"))
-            tap(word("b_cloud_no"))
             tap(word("b_done"))
         }
         see(word("a_protection_on"), 10.0)
@@ -73,17 +72,12 @@ class Journeys {
     fun j02_closeAnAppAllDay() {
         tab("a_limits")
         if (find(targetName, 3.0) == null) {
-            if (find(word("b_limits_empty_title"), 1.0) != null) {
-                tap(word("b_limits_new_limit"))
-            } else {
-                tap(word("b_limits_add"))
-                tap(word("b_limit"))
-            }
-            tap(word("b_picker_title"))
+            tap(word(if (find(word("b_limits_empty_title"), 1.0) != null) "b_limits_first" else "b_limits_add"))
             type(targetName.lowercase())
             device.pressBack()
             tap(targetName)
             tap(count("b_picker_use", 1, 1))
+            tap(word("b_limit"))
         } else {
             tap(targetName)
         }

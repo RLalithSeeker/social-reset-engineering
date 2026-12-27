@@ -4,26 +4,23 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.socialreset.app.SocialResetApp
 import com.socialreset.app.notifications.AppNotifier
 import com.socialreset.app.pairing.PairingInvite
+import com.socialreset.app.rules.AppRef
+import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.ui.people.PairingMode
 import com.socialreset.app.ui.theme.SocialResetTheme
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.BeforeClass
-import org.junit.Rule
-import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.Key
@@ -38,6 +35,15 @@ import java.time.LocalDate
 import java.util.Collections
 import java.util.Date
 import java.util.Enumeration
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The real app container behind the real shell; only the hardware keystore is replaced. */
 @RunWith(RobolectricTestRunner::class)
@@ -48,6 +54,7 @@ class AppShellTest {
 
     private lateinit var nav: NavHostController
     private var arrival by mutableStateOf<Arrival?>(null)
+    private val container get() = (compose.activity.application as SocialResetApp).container
     private val prefs get() = UiPrefs(compose.activity.getSharedPreferences("shell-test", 0))
 
     private fun show(onboarded: Boolean = true) {
@@ -89,6 +96,7 @@ class AppShellTest {
         opens(Routes.limit(null), "Daily limit")
         opens(Routes.schedule(null), "Schedule")
         opens(Routes.APPS, "apps")
+        opens(Routes.NEW, "apps")
         opens(Routes.INSTRUCTIONS, "Instructions")
         opens(Routes.MEMORY, "Memory")
         opens(Routes.TALK, "Talk")
@@ -98,6 +106,45 @@ class AppShellTest {
         // Without a name yet, both ways start with asking for it.
         opens(Routes.pair(PairingMode.Show), "The other person sees this name.")
         opens(Routes.pair(PairingMode.Enter), "The other person sees this name.")
+    }
+
+    @Test
+    fun `a new rule asks for the app, then how it closes, and Back goes one step`() {
+        show()
+        runBlocking { container.ruleRepository.snapshot().forEach { container.ruleRepository.remove(it.id) } }
+        open(Routes.LIMITS)
+        compose.runOnUiThread { nav.navigate(Routes.NEW) }
+        compose.waitForIdle()
+        compose.runOnIdle { nav.currentBackStackEntry!!.savedStateHandle["current"] = arrayOf("com.example.chat", "Chat") }
+        compose.onNodeWithText("When should Chat close?").assertExists()
+        compose.onNode(hasText("At certain hours", substring = true) and hasClickAction()).performClick()
+        assertEquals(Routes.SCHEDULE, route)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(hasText("After some minutes a day", substring = true) and hasClickAction()).performClick()
+        assertEquals(Routes.LIMIT, route)
+        compose.onNode(hasText("a day", substring = true) and hasText("Set ", substring = true) and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { container.ruleRepository.snapshot().isNotEmpty() }
+        val rule = container.ruleRepository.snapshot().single() as DailyLimit
+        assertEquals(listOf(AppRef("com.example.chat", "Chat")), rule.apps)
+        compose.waitUntil(5_000) { route == Routes.LIMITS }
+    }
+
+    @Test
+    fun `answers come from the phone, and the online way is only announced`() {
+        show()
+        open(Routes.KEEPER)
+        compose.onNodeWithContentDescription("On this phone, chosen").assertExists()
+        compose.onNodeWithText("Coming soon").assertExists()
+        compose.onNodeWithContentDescription("Online AI, chosen").assertDoesNotExist()
+        compose.onNodeWithText("Instructions").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the guide is offered until it was opened`() {
+        show()
+        val ui = UiPrefs.of(compose.activity)
+        assertEquals(false, ui.guideSeen.value)
+        opens(Routes.GUIDE, "At midnight you get new ones")
     }
 
     @Test

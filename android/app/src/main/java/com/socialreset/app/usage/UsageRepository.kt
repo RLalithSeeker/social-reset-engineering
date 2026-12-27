@@ -114,6 +114,12 @@ class UsageRepositoryImpl(
 
     private companion object {
         const val LOOKBACK_MILLIS = 6 * 3600_000L
-        const val EVENT_RETENTION_DAYS = 6L
+
+        /**
+         * Android keeps its events in files of a day and may drop one after seven. Where a file is missing, an app
+         * looks as if it had been open all along, so stay clear of the edge: this many days, the
+         * look back, and the day a file can begin early make less than seven.
+         */
+        const val EVENT_RETENTION_DAYS = 4L
     }
 }

@@ -70,6 +70,7 @@ import com.socialreset.app.ui.kit.PlainCard
 import com.socialreset.app.ui.kit.PrimaryButton
 import com.socialreset.app.ui.kit.QuietButton
 import com.socialreset.app.ui.kit.Small
+import com.socialreset.app.ui.kit.SrSheet
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
 import com.socialreset.app.ui.kit.arrive
@@ -119,6 +120,17 @@ internal fun rememberPermissions(): PermissionsHandle {
         context.open(checker.settingsIntent(permission))
     }
 
+    var explaining by rememberSaveable { mutableStateOf(false) }
+    if (explaining) {
+        AccessibilitySheet(
+            onAgree = {
+                explaining = false
+                openSettings(Permission.ACCESSIBILITY)
+            },
+            onDismiss = { explaining = false },
+        )
+    }
+
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
     return PermissionsHandle(
         state = state,
@@ -131,6 +143,8 @@ internal fun rememberPermissions(): PermissionsHandle {
             if (permission == Permission.NOTIFICATIONS && canAsk) {
                 viewModel.askedForNotifications = true
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else if (permission == Permission.ACCESSIBILITY) {
+                explaining = true
             } else {
                 openSettings(permission)
             }
@@ -139,6 +153,18 @@ internal fun rememberPermissions(): PermissionsHandle {
             context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
         },
     )
+}
+
+/** Google Play asks for this: what the access is for, said on its own, and a yes before Android's settings open. */
+@Composable
+internal fun AccessibilitySheet(onAgree: () -> Unit, onDismiss: () -> Unit) = SrSheet(onDismiss, stringResource(R.string.b_accessibility_title)) {
+    Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
+        Body(stringResource(R.string.b_accessibility_uses))
+        Body(stringResource(R.string.b_accessibility_never))
+        Body(stringResource(R.string.b_accessibility_stays))
+        PrimaryButton(stringResource(R.string.b_accessibility_agree), onAgree, Modifier.padding(top = 8.dp).fillMaxWidth())
+        QuietButton(stringResource(R.string.b_accessibility_not_now), onDismiss, Modifier.align(Alignment.CenterHorizontally))
+    }
 }
 
 private tailrec fun Context.activity(): Activity? = when (this) {

@@ -96,6 +96,7 @@ class RuleEditorViewModel(
     ruleId: String?,
     private val rules: RuleRepository,
     private val saved: SavedStateHandle,
+    apps: List<AppRef> = emptyList(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(RuleEditorUiState(isNew = ruleId == null))
     val state: StateFlow<RuleEditorUiState> = _state.asStateFlow()
@@ -104,7 +105,7 @@ class RuleEditorViewModel(
         val restored = saved.get<String>(DRAFT)?.let { runCatching { JSON.decodeFromString<RuleDraft>(it) }.getOrNull() }
         when {
             restored != null -> show(restored)
-            ruleId == null -> show(RuleDraft())
+            ruleId == null -> show(RuleDraft(apps = apps))
             else -> viewModelScope.launch {
                 val rule = rules.observe().first().firstOrNull { it.id == ruleId }
                 if (rule == null) _state.update { it.copy(finished = true) } else show(RuleDraft.of(rule))

@@ -1,0 +1,21 @@
+# The relay behind HTTPS on a machine of your own: RELAY_HOST=relay.example.org docker compose up -d
+# Needs .env (see .env.example), ports 80 and 443, and a DNS name that points here.
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SR_DATABASE_URL: sqlite:////data/socialreset.db
+    volumes: [relay:/data]
+    # Reachable only through caddy, which is why it may trust the forwarded address.
+    expose: ["8099"]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${RELAY_HOST:?set RELAY_HOST} --to relay:8099
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+volumes:
+  relay:
+  caddy:

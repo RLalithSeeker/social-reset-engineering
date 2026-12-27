@@ -54,6 +54,7 @@ import com.socialreset.app.pairing.PairingInvite
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.ui.emergency.EmergencyRoute
 import com.socialreset.app.ui.focus.FocusRoute
+import com.socialreset.app.ui.guide.GuideScreen
 import com.socialreset.app.ui.insights.InsightsDayRoute
 import com.socialreset.app.ui.insights.InsightsRoute
 import com.socialreset.app.ui.insights.RecapRoute
@@ -67,9 +68,10 @@ import com.socialreset.app.ui.kit.LocalJourney
 import com.socialreset.app.ui.kit.LocalPage
 import com.socialreset.app.ui.kit.LocalSnack
 import com.socialreset.app.ui.limits.AppPickerRoute
-import com.socialreset.app.ui.limits.LimitEditorRoute
 import com.socialreset.app.ui.limits.LimitsRoute
-import com.socialreset.app.ui.limits.ScheduleEditorRoute
+import com.socialreset.app.ui.limits.NewRuleRoute
+import com.socialreset.app.ui.limits.RuleEditorRoute
+import com.socialreset.app.ui.limits.RuleKind
 import com.socialreset.app.ui.onboarding.OnboardingRoute
 import com.socialreset.app.ui.people.PairingMode
 import com.socialreset.app.ui.people.PairingRoute
@@ -100,6 +102,8 @@ internal object Routes {
     const val PERMISSIONS = "permissions"
     const val EMERGENCY = "emergency"
     const val APPS = "apps"
+    const val NEW = "new"
+    const val GUIDE = "guide"
     const val INSIGHTS = "insights"
     const val INSTRUCTIONS = "instructions"
     const val MEMORY = "memory"
@@ -215,15 +219,16 @@ fun AppShell(
                         TodayRoute(
                             onInsights = { go(Routes.INSIGHTS) },
                             onFixPermissions = { go(Routes.PERMISSIONS) },
-                            onNewLimit = { go(Routes.limit(null)) },
+                            onNewLimit = { go(Routes.NEW) },
+                            onGuide = { go(Routes.GUIDE) },
                             onEditLimit = { go(Routes.limit(it)) },
                             onEditSchedule = { go(Routes.schedule(it)) },
                         )
                     }
                     screen(Routes.LIMITS) { _, go, _ ->
                         LimitsRoute(
-                            onNewLimit = { go(Routes.limit(null)) },
-                            onNewSchedule = { go(Routes.schedule(null)) },
+                            onNew = { go(Routes.NEW) },
+                            onGuide = { go(Routes.GUIDE) },
                             onEditLimit = { go(Routes.limit(it)) },
                             onEditSchedule = { go(Routes.schedule(it)) },
                             onFixPermissions = { go(Routes.PERMISSIONS) },
@@ -249,16 +254,37 @@ fun AppShell(
                             onTalk = { go(Routes.TALK) },
                             onInstructions = { go(Routes.INSTRUCTIONS) },
                             onMemory = { go(Routes.MEMORY) },
+                            onGuide = { go(Routes.GUIDE) },
                         )
                     }
 
-                    screen(Routes.LIMIT) { entry, go, back ->
-                        val picked by entry.savedStateHandle.getStateFlow<Array<String>?>(PICKED, null).collectAsState()
-                        LimitEditorRoute(entry.arguments?.getString("id"), remember(picked) { decodeApps(picked) }, pickApps(entry, go), back)
+                    screen(Routes.NEW) { entry, go, back ->
+                        val apps by entry.savedStateHandle.getStateFlow<Array<String>?>(CURRENT, null).collectAsState()
+                        NewRuleRoute(
+                            apps = remember(apps) { decodeApps(apps) },
+                            onApps = { entry.savedStateHandle[CURRENT] = it?.let(::encodeApps) },
+                            onKind = { go(if (it == RuleKind.LIMIT) Routes.limit(null) else Routes.schedule(null)) },
+                            onBack = back,
+                        )
                     }
-                    screen(Routes.SCHEDULE) { entry, go, back ->
+                    fun editor(route: String, kind: RuleKind) = screen(route) { entry, go, back ->
                         val picked by entry.savedStateHandle.getStateFlow<Array<String>?>(PICKED, null).collectAsState()
-                        ScheduleEditorRoute(entry.arguments?.getString("id"), remember(picked) { decodeApps(picked) }, pickApps(entry, go), back)
+                        val chosen = remember {
+                            nav.previousBackStackEntry?.takeIf { it.destination.route == Routes.NEW }?.savedStateHandle?.get<Array<String>>(CURRENT)
+                        }
+                        RuleEditorRoute(
+                            kind, entry.arguments?.getString("id"), remember { decodeApps(chosen).orEmpty() }, remember(picked) { decodeApps(picked) },
+                            pickApps(entry, go),
+                            // A finished rule closes the questions before it too; Back only goes one step.
+                            onDone = { if (entry.isOnTop() && !nav.popBackStack(Routes.NEW, inclusive = true)) nav.popBackStack() },
+                            onBack = back,
+                        )
+                    }
+                    editor(Routes.LIMIT, RuleKind.LIMIT)
+                    editor(Routes.SCHEDULE, RuleKind.SCHEDULE)
+                    screen(Routes.GUIDE) { _, _, back ->
+                        LaunchedEffect(Unit) { prefs.seeGuide() }
+                        GuideScreen(back)
                     }
                     screen(Routes.APPS) { _, _, back ->
                         val caller = remember { nav.previousBackStackEntry }

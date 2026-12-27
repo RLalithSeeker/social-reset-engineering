@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -30,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.socialreset.app.R
 import com.socialreset.app.keeper.KeeperPolicy
 import com.socialreset.app.keeper.KeeperProfile
+import com.socialreset.app.keeper.ONLINE_ANSWERS
 import com.socialreset.app.keeper.Personality
 import com.socialreset.app.ui.crew.Keeper
 import com.socialreset.app.ui.crew.KeeperPicker
@@ -41,25 +44,26 @@ import com.socialreset.app.ui.kit.Hairline
 import com.socialreset.app.ui.kit.ListRow
 import com.socialreset.app.ui.kit.PrimaryButton
 import com.socialreset.app.ui.kit.SectionTitle
+import com.socialreset.app.ui.kit.Small
 import com.socialreset.app.ui.kit.SpeechBubble
 import com.socialreset.app.ui.kit.SrIconButton
 import com.socialreset.app.ui.kit.SrSheet
 import com.socialreset.app.ui.kit.SrTextField
 import com.socialreset.app.ui.kit.StrictnessPicker
-import com.socialreset.app.ui.kit.SwitchRow
 import com.socialreset.app.ui.kit.TabScreen
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.kit.rememberDelayed
 import com.socialreset.app.ui.kit.travels
+import com.socialreset.app.ui.theme.Dye
 import com.socialreset.app.ui.theme.Field
 import kotlinx.coroutines.delay
 
 @Composable
-fun KeeperRoute(onTalk: () -> Unit, onInstructions: () -> Unit, onMemory: () -> Unit) {
+fun KeeperRoute(onTalk: () -> Unit, onInstructions: () -> Unit, onMemory: () -> Unit, onGuide: () -> Unit) {
     val viewModel = containerViewModel { container, _ -> KeeperViewModel(container.keeperRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     KeeperScreen(
-        state, onTalk, onInstructions, onMemory,
+        state, onTalk, onInstructions, onMemory, onGuide,
         viewModel::setPersonality, viewModel::setStrictness, viewModel::rename, viewModel::setCloud,
     )
 }
@@ -92,6 +96,7 @@ fun KeeperScreen(
     onTalk: () -> Unit,
     onInstructions: () -> Unit,
     onMemory: () -> Unit,
+    onGuide: () -> Unit,
     onPersonality: (Personality) -> Unit,
     onStrictness: (Int) -> Unit,
     onRename: (String) -> Unit,
@@ -128,40 +133,54 @@ fun KeeperScreen(
                 (KeeperPolicy.holdSeconds(profile.strictness) / 60).toInt(),
             )
         )
-        Spacer(Modifier.height(24.dp))
+        SectionTitle(stringResource(R.string.b_answers))
+        AnswerRow(R.string.b_answers_phone, R.string.b_answers_phone_text, profile.cloud != true) { onCloud(false) }
         Hairline()
-        val cloud = profile.cloud == true
-        SwitchRow(
-            stringResource(R.string.b_cloud_switch), stringResource(if (cloud) R.string.b_cloud_on else R.string.b_cloud_off), cloud, onCloud,
-        )
-        CloudDetails(profile.name)
+        AnswerRow(R.string.b_answers_online, R.string.b_answers_online_text, profile.cloud == true, ready = ONLINE_ANSWERS) { onCloud(true) }
+        if (ONLINE_ANSWERS) CloudDetails(profile.name)
         Spacer(Modifier.height(16.dp))
         Hairline()
-        ListRow(
-            stringResource(R.string.b_instructions),
-            detail = profile.instructions.ifBlank { stringResource(R.string.b_instructions_empty) }.oneLine(),
-            onClick = onInstructions,
-            chevron = true,
-        )
-        Hairline()
-        ListRow(
-            stringResource(R.string.b_goals),
-            detail = profile.goals.ifBlank { stringResource(R.string.b_goals_empty) }.oneLine(),
-            onClick = onInstructions,
-            chevron = true,
-        )
-        Hairline()
-        ListRow(
-            stringResource(R.string.b_memory),
-            detail = if (state.notes.isEmpty()) stringResource(R.string.b_memory_none)
-            else pluralStringResource(R.plurals.b_memory_count, state.notes.size, state.notes.size),
-            onClick = onMemory,
-            chevron = true,
-        )
+        // The answers on this phone do not read these, so offering them would promise too much.
+        if (ONLINE_ANSWERS) {
+            ListRow(
+                stringResource(R.string.b_instructions),
+                detail = profile.instructions.ifBlank { stringResource(R.string.b_instructions_empty) }.oneLine(),
+                onClick = onInstructions,
+                chevron = true,
+            )
+            Hairline()
+            ListRow(
+                stringResource(R.string.b_goals),
+                detail = profile.goals.ifBlank { stringResource(R.string.b_goals_empty) }.oneLine(),
+                onClick = onInstructions,
+                chevron = true,
+            )
+            Hairline()
+        }
+        if (ONLINE_ANSWERS || state.notes.isNotEmpty()) {
+            ListRow(
+                stringResource(R.string.b_memory),
+                detail = if (state.notes.isEmpty()) stringResource(R.string.b_memory_none)
+                else pluralStringResource(R.plurals.b_memory_count, state.notes.size, state.notes.size),
+                onClick = onMemory,
+                chevron = true,
+            )
+            Hairline()
+        }
+        ListRow(stringResource(R.string.b_guide), detail = stringResource(R.string.b_guide_new_text), onClick = onGuide, chevron = true)
         Spacer(Modifier.height(24.dp))
     }
     if (renaming) RenameSheet(profile.name, { renaming = false; onRename(it) }) { renaming = false }
 }
+
+@Composable
+private fun AnswerRow(title: Int, text: Int, chosen: Boolean, ready: Boolean = true, onChoose: () -> Unit) = ListRow(
+    stringResource(title), detail = stringResource(text), onClick = onChoose.takeIf { ready },
+    trailing = {
+        if (chosen) Icon(painterResource(R.drawable.ic_check), stringResource(R.string.b_answers_chosen, stringResource(title)), Modifier.size(24.dp), tint = Dye.leaf)
+        else if (!ready) Small(stringResource(R.string.b_answers_soon))
+    },
+)
 
 /** Rows show the start of a long text; the whole text is one tap away. */
 private fun String.oneLine(): String = replace('\n', ' ').let { if (it.length > 70) it.take(68).trimEnd() + "…" else it }
