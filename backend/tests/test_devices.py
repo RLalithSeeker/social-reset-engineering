@@ -4,6 +4,8 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
+from app.config import get_settings
+from app.security import RateLimiter
 from tests.conftest import new_key, register_device, registration
 
 URL = "/v1/devices/register"
@@ -54,3 +56,20 @@ async def test_tampered_registration_is_refused(client: AsyncClient, change: dic
 async def test_old_or_future_proof_is_refused(client: AsyncClient, offset: int) -> None:
     body = registration("dev-1", new_key(), int(time.time()) + offset)
     assert (await client.post(URL, json=body)).status_code == 403
+
+
+async def test_new_devices_are_limited_per_address_but_known_ones_are_not(client: AsyncClient, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "new_devices_per_ip_per_hour", 1)
+    key = new_key()
+    device_id, _ = await register_device(client, key=key)
+    assert (await client.post("/v1/devices/register", json=registration("dev-other", new_key()))).status_code == 429
+    assert (await client.post("/v1/devices/register", json=registration(device_id, key))).status_code == 200
+
+
+def test_idle_rate_limit_buckets_are_dropped() -> None:
+    RateLimiter._next_sweep = 0
+    RateLimiter.check("old", 1, 0.0)
+    time.sleep(0.02)
+    RateLimiter._next_sweep = 0
+    RateLimiter.check("new", 1, 60)
+    assert set(RateLimiter._buckets) == {"new"}

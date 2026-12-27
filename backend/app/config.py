@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Used when the first model is out of quota; empty turns it off.
     keeper_fallback_model: str = "openai/gpt-oss-20b"
     keeper_timeout_seconds: float = 6.0
+    # For all devices together, so nobody can run up the provider bill with fresh identities.
+    keeper_daily_limit: int = 1000
+    new_devices_per_ip_per_hour: int = 30
 
 
 @lru_cache

@@ -92,6 +92,8 @@ Flat JSON: strings, 64-bit integers, booleans or null, with `kind: "PROGRESS"`,
 | `SR_KEEPER_MODEL`           | `openai/gpt-oss-120b`         | Needs strict JSON schema support |
 | `SR_KEEPER_FALLBACK_MODEL`  | `openai/gpt-oss-20b`          | Tried once when the first model is out of quota; empty = off |
 | `SR_KEEPER_TIMEOUT_SECONDS` | `6`                           | Total, including the one retry |
+| `SR_KEEPER_DAILY_LIMIT`     | `1000`                        | AI answers a day for all devices together |
+| `SR_NEW_DEVICES_PER_IP_PER_HOUR` | `30`                     | First registrations from one address |
 
 ## Security posture
 
@@ -123,8 +125,11 @@ together, and a global install may not. The provider is mocked; no key is needed
 
 - WS auth supports the `Authorization` header **or** a first JSON message; a token
   in the query string is refused.
-- Device registration is open, so the keeper's per-device limit does not stop
-  someone who registers many devices from using up the provider quota.
+- Device registration is open. New devices are limited per address and the keeper has
+  one daily limit for everyone, so someone with many addresses can still use up that day's AI
+  answers (the app then answers from the phone), but not run up a larger bill.
+- Behind a proxy, start uvicorn with `--proxy-headers --forwarded-allow-ips <proxy>`;
+  otherwise all phones share the proxy's address and its registration limit.
 - Rate limiter is per-process in-memory (fine for a demo; swap for Redis to
   scale across workers).
 - `protocolVersion` supported set is `{1}`.

@@ -310,3 +310,13 @@ async def test_out_of_quota_uses_the_fallback_model(client: AsyncClient, provide
     assert resp.status_code == 200
     settings = get_settings()
     assert [r["model"] for r in provider.requests] == [settings.keeper_model, settings.keeper_fallback_model]
+
+
+async def test_fresh_identities_share_one_daily_limit(client: AsyncClient, provider, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "keeper_daily_limit", 2)
+    codes = []
+    for _ in range(3):
+        _, token = await register_device(client)
+        codes.append((await client.post(URL, json=body(), headers=auth_headers(token))).status_code)
+    assert codes == [200, 200, 503]
+    assert len(provider.requests) == 2

@@ -118,6 +118,18 @@ class _Bucket:
 
 class RateLimiter:
     _buckets: dict = defaultdict(dict)
+    _next_sweep: float = 0.0
+
+    @classmethod
+    def _sweep(cls) -> None:
+        """Drop buckets nobody used within their window; every new device id makes some."""
+        now = time.monotonic()
+        if now < cls._next_sweep:
+            return
+        cls._next_sweep = now + 60
+        for key, buckets in list(cls._buckets.items()):
+            if all(not b.timestamps or b.timestamps[-1] < now - b.refill_seconds for b in buckets.values()):
+                del cls._buckets[key]
 
     @classmethod
     def _bucket(cls, key: str, capacity: int, window: float) -> _Bucket:
@@ -129,6 +141,7 @@ class RateLimiter:
 
     @classmethod
     def check(cls, key: str, capacity: int, window: float) -> bool:
+        cls._sweep()
         return cls._bucket(key, capacity, window).allow()
 
 

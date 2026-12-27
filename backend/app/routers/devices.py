@@ -38,6 +38,8 @@ def register_device(
 
     existing = session.exec(select(Device).where(Device.device_id == device_id)).first()
     if existing is None:
+        address = request.client.host if request.client else None
+        enforce_rate_limit(address, "new-device", settings.new_devices_per_ip_per_hour, 3600)
         device = Device(
             device_id=device_id,
             protocol_version=payload.protocolVersion,
