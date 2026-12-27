@@ -3,8 +3,10 @@
 An Android app that closes the apps you want less of, and asks you why before it opens them again.
 
 You set a daily limit or closed hours. When time is up, the **Keeper**, a furry padlock with a
-striped tail, sits down on the app. Tell it what you need. A real reason gets a short **Pass**,
+striped tail, takes the app into its arms. Tell it what you need. A real reason gets a short **Pass**,
 an urge gets a **Hold**, and a paired friend can open the app for you. Every Pass ends by itself.
+
+![Today, a closed app, a Pass and Focus](docs/screens.webp)
 
 ## What it does
 
@@ -65,6 +67,7 @@ notice when a limited app opens). It reads the name of the app in front, not wha
 |---|---|
 | `android/` | The app: Kotlin, Jetpack Compose, Room |
 | `backend/` | The relay: FastAPI, SQLite ([its README](backend/README.md)) |
+| `design/keeper/` | The Keeper in 3D: Blender scripts that model it and render the pictures the app plays |
 | `training/` | The sorter that reads reasons on the phone, and its test sentences |
 | `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [state of the work](docs/STATUS.md), [traps](docs/04_TRAPS.md), [small group test](docs/SMALL_GROUP_TEST.md), [going public](docs/GOING_PUBLIC.md) |
 
