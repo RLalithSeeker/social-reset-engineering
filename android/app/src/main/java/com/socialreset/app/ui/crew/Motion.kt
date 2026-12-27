@@ -14,7 +14,7 @@ internal enum class Strip(val key: String, val from: Stand, val to: Stand, val k
     Open("open", Stand.Idle, Stand.Open, 260f, 17f),
     Give("give", Stand.Hug, Stand.Open, 260f, 17f),
     Sleep("sleep", Stand.Idle, Stand.Sleep, 42f, 12.5f),
-    Offer("offer", Stand.Idle, Stand.Offer, 190f, 19f),
+    Offer("offer", Stand.Open, Stand.Offer, 190f, 19f),
     Wave("wave", Stand.Idle, Stand.Wave, 210f, 17f),
     BareHug("bare-hug", Stand.Bare, Stand.BareHug, 190f, 21f),
     BareOpen("bare-open", Stand.Bare, Stand.BareOpen, 260f, 17f);

@@ -32,7 +32,7 @@ def poses():
     p = {n: R.pose(n) for n in ("idle", "hug", "listen", "sleep", "open")}
     arm = lambda pts, side: limb([(side * x, y, z) for x, y, z in pts])
     out = [(0.36, -0.02, 0.02), (0.55, -0.14, -0.14), (0.56, -0.34, -0.30), (0.43, -0.52, -0.38), (0.25, -0.60, -0.37)]
-    p["offer"] = dict(p["idle"], left=arm(out, -1), right=arm(out, 1), face=np.array([0.03]))
+    p["offer"] = dict(p["idle"], left=arm(out, -1), right=arm(out, 1), face=np.array([0.03]), tail=p["open"]["tail"])
     p["wave"] = dict(p["idle"], right=p["open"]["right"], rot=np.array([0.0, -3.0, 0.0]))
     # Before the shackle snaps shut; only the tail differs.
     p["unlocked"] = dict(p["idle"], tail=p["open"]["tail"])
@@ -53,7 +53,7 @@ STRIPS = {
     "open": ("idle", "open", 10, None),
     "give": ("hug", "open", 10, None),
     "sleep": ("idle", "sleep", 12, "beside"),
-    "offer": ("idle", "offer", 8, "offer"),
+    "offer": ("open", "offer", 8, "offer"),
     "wave": ("idle", "wave", 9, None),
     "bare-hug": ("bare-idle", "bare-hug", 7, "hug"),
     "bare-open": ("bare-idle", "bare-open", 8, None),
