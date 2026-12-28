@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +35,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +66,7 @@ import com.socialreset.app.ui.kit.PageScreen
 import com.socialreset.app.ui.kit.PrimaryButton
 import com.socialreset.app.ui.kit.QuietButton
 import com.socialreset.app.ui.kit.SrIconButton
+import com.socialreset.app.ui.kit.SrTextField
 import com.socialreset.app.ui.kit.Strip
 import com.socialreset.app.ui.kit.StripKind
 import com.socialreset.app.ui.kit.containerViewModel
@@ -85,7 +90,9 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun OnboardingRoute(onFinished: () -> Unit, onHaveCode: () -> Unit) {
-    val viewModel = containerViewModel { container, saved -> OnboardingViewModel(container.ruleRepository, saved) }
+    val viewModel = containerViewModel { container, saved -> 
+        OnboardingViewModel(container.ruleRepository, container.pairingCoordinator.displayName, container.pairingCoordinator::rename, saved)
+    }
     val picker = containerViewModel { container, saved -> AppPickerViewModel.create(container, saved, emptyList()) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val apps by picker.state.collectAsStateWithLifecycle()
@@ -104,6 +111,7 @@ fun OnboardingRoute(onFinished: () -> Unit, onHaveCode: () -> Unit) {
     ) { step ->
         when (step) {
             OnboardingStep.WELCOME -> WelcomeStep(viewModel::next, onHaveCode, look)
+            OnboardingStep.NAME -> NameStep(state.name, viewModel::setName, viewModel::saveName, viewModel::back, look)
             OnboardingStep.APPS -> AppsStep(apps, picker::search, picker::toggle, picker::load, viewModel::next, viewModel::back, look)
             OnboardingStep.MINUTES -> MinutesStep(
                 state = state,
@@ -176,9 +184,10 @@ private fun StepPage(
     header = {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SrIconButton(R.drawable.ic_back, stringResource(R.string.b_back), onBack)
-            val count = OnboardingStep.entries.size
+            val count = OnboardingStep.shown.size
+            val number = OnboardingStep.shown.indexOf(step) + 1
             TailProgress(
-                (step.ordinal + 1f) / count, Modifier.weight(1f), description = stringResource(R.string.a_step_of, step.ordinal + 1, count),
+                number.toFloat() / count, Modifier.weight(1f), description = stringResource(R.string.a_step_of, number, count),
             )
         }
     },
@@ -187,6 +196,31 @@ private fun StepPage(
     scroll = scroll,
     content = content,
 )
+
+/** Asked at the start, so that whoever pairs with this phone later knows who it is. */
+@Composable
+private fun NameStep(name: String, onName: (String) -> Unit, onSave: () -> Unit, onBack: () -> Unit, look: KeeperLook) {
+    StepPage(
+        OnboardingStep.NAME, onBack, field = Field.People,
+        dock = { PrimaryButton(stringResource(R.string.b_next), onSave, Modifier.fillMaxWidth(), enabled = name.isNotBlank()) },
+    ) {
+        Keeper(look, Modifier.align(Alignment.CenterHorizontally).size(116.dp, 145.dp), Pose.Wave, Mood.Joy)
+        Spacer(Modifier.height(12.dp))
+        Headline(stringResource(R.string.b_onboarding_name))
+        Spacer(Modifier.height(8.dp))
+        Body(stringResource(R.string.b_onboarding_name_text))
+        Spacer(Modifier.height(16.dp))
+        SrTextField(
+            value = name,
+            onValueChange = onName,
+            label = stringResource(R.string.b_pair_name),
+            maxLength = 40,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onSave() }),
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+}
 
 @Composable
 fun AppsStep(

@@ -58,6 +58,11 @@ class Journeys {
         if (find(word("b_onboarding_wake"), 4.0) != null) {
             tap(word("b_onboarding_wake"))
             tap(word("b_onboarding_start"))
+            see(word("b_onboarding_name"))
+            type("Sam")
+            hideKeyboard()
+            picture("j01_name")
+            tap(word("b_next"))
             see(word("b_onboarding_apps"))
             type(targetName.lowercase())
             hideKeyboard()
@@ -148,6 +153,8 @@ class Journeys {
         openTarget()
         assertTrue("Focus did not close the app", waitFront(APP, 8))
         see(word("a_in_focus"))
+        // The window of the closed app can be reported late and is then closed once more. Nobody taps faster than that.
+        SystemClock.sleep(1_500)
         openOurs()
         Phone.endFocus()
         see(word("a_one_stretch"), 12.0)

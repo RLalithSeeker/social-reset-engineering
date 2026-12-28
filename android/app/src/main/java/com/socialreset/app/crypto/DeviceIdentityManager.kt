@@ -31,6 +31,11 @@ class DeviceIdentityManager(context: Context) : SignatureService {
         get() = prefs.getString(KEY_DISPLAY_NAME, "") ?: ""
         set(value) = prefs.edit().putString(KEY_DISPLAY_NAME, value.take(64)).apply()
 
+    /** Set before the first sign-in: should its answer get lost, there is still something to delete there. */
+    var knownToRelay: Boolean
+        get() = prefs.getBoolean(KEY_KNOWN, false)
+        set(value) = prefs.edit().putBoolean(KEY_KNOWN, value).apply()
+
     init {
         ensureKeyPair()
     }
@@ -82,5 +87,6 @@ class DeviceIdentityManager(context: Context) : SignatureService {
         private const val PREFS = "social_reset_identity"
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_DISPLAY_NAME = "display_name"
+        private const val KEY_KNOWN = "known_to_relay"
     }
 }

@@ -3,6 +3,7 @@ package com.socialreset.app.ui.onboarding
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.core.logging.Log
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.DailyLimit
@@ -15,10 +16,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class OnboardingStep { WELCOME, APPS, MINUTES, PERMISSIONS }
+enum class OnboardingStep {
+    WELCOME, NAME, APPS, MINUTES, PERMISSIONS;
+
+    companion object {
+        /** Only friends ever see the name. */
+        val shown = entries.filter { it != NAME || BuildConfig.FRIENDS }
+    }
+}
 
 data class OnboardingUiState(
     val step: OnboardingStep = OnboardingStep.WELCOME,
+    val name: String = "",
     val minutes: Int = 60,
     val saving: Boolean = false,
     val saveFailed: Boolean = false,
@@ -26,11 +35,14 @@ data class OnboardingUiState(
 
 class OnboardingViewModel(
     private val rules: RuleRepository,
+    ownName: String,
+    private val keepName: (String) -> Unit,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         OnboardingUiState(
             step = saved.get<String>(STEP)?.let(OnboardingStep::valueOf) ?: OnboardingStep.WELCOME,
+            name = saved.get<String>(NAME) ?: ownName,
             minutes = saved.get<Int>(MINUTES) ?: 60,
         )
     )
@@ -42,6 +54,18 @@ class OnboardingViewModel(
 
     fun next() = go(1)
     fun back() = go(-1)
+
+    fun setName(name: String) {
+        saved[NAME] = name
+        _state.update { it.copy(name = name) }
+    }
+
+    fun saveName() {
+        val name = _state.value.name.trim()
+        if (name.isEmpty()) return
+        keepName(name)
+        next()
+    }
 
     fun setMinutes(minutes: Int) {
         saved[MINUTES] = minutes
@@ -81,13 +105,14 @@ class OnboardingViewModel(
     private fun go(by: Int) {
         val now = _state.value
         if (now.saving) return
-        val step = OnboardingStep.entries.getOrNull(now.step.ordinal + by) ?: return
+        val step = OnboardingStep.shown.getOrNull(OnboardingStep.shown.indexOf(now.step) + by) ?: return
         saved[STEP] = step.name
         _state.update { it.copy(step = step, saveFailed = false) }
     }
 
     private companion object {
         const val STEP = "step"
+        const val NAME = "name"
         const val MINUTES = "minutes"
         const val RULE_ID = "ruleId"
         const val POLICY_ID = "policyId"

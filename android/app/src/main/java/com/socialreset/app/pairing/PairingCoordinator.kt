@@ -45,13 +45,18 @@ class PairingCoordinator(
     /** The name peers see. Blank until the user picked one. */
     val displayName: String get() = identity.displayName
 
-    /** True once the user has picked a name; signing in to the relay happens on demand. */
+    /** True once the user has picked a name. The relay hears of it only when there is something to ask it. */
     val isRegistered: Boolean get() = identity.displayName.isNotBlank()
+
+    /** Stays on this phone until the next sign-in to the relay. People who are paired already keep the name they know. */
+    fun rename(name: String) {
+        identity.displayName = name.trim()
+        auth.invalidate()
+    }
 
     /** Sets the name peers see and signs this phone in to the relay. */
     suspend fun register(displayName: String): String {
-        identity.displayName = displayName.trim()
-        auth.invalidate()
+        rename(displayName)
         auth.token()
         return identity.deviceId
     }

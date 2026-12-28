@@ -23,8 +23,8 @@ android {
         applicationId = "com.socialreset.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "2.3.0-test3"
+        versionCode = 6
+        versionName = "2.3.1-test4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -79,6 +79,8 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Nothing in the app reads these; they only tell build tools and debuggers about the libraries.
+        resources.excludes += listOf("/META-INF/*.version", "/META-INF/version-control-info.textproto", "/DebugProbesKt.bin", "/kotlin-tooling-metadata.json")
     }
     testOptions {
         unitTests.isReturnDefaultValues = true

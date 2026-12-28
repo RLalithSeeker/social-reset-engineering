@@ -28,7 +28,7 @@ You can switch each of them off in Android's settings at any time.
 
 ## If you pair with someone
 
-Builds without the People tab never contact a server. In builds with it, nothing is sent before you give yourself a name to pair. Then our
+Builds without the People tab never contact a server. In builds with it, nothing is sent before you pair with somebody. The name you give yourself at the start stays on the phone until then. Then our
 server receives and keeps:
 
 | What | Why | How long |

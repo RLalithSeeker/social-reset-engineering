@@ -146,6 +146,7 @@
     <string name="b_pair_enter_theirs">Scan their code</string>
     <string name="b_pair_name_text">The other person sees this name.</string>
     <string name="b_pair_name">Your name</string>
+    <string name="b_your_name_text">People you pair with from now on see it. The others keep the name they know.</string>
     <string name="b_pair_name_save">Save name</string>
     <string name="b_pair_show_text">Let the other person scan this in Social Reset, or with their phone’s camera.</string>
     <string name="b_pair_qr">Pairing code to scan</string>
@@ -330,6 +331,9 @@
     <string name="b_onboarding_welcome_text">Pick the apps that pull. When time is up, the Keeper asks what you need.</string>
     <string name="b_onboarding_start">Start</string>
     <string name="b_onboarding_have_code">I have a pairing code</string>
+    <string name="b_onboarding_name">What do your friends call you?</string>
+    <string name="b_onboarding_name_text">They see this name when you pair with them or ask for a few more minutes.</string>
+    <string name="b_next">Next</string>
     <string name="b_onboarding_apps">Which app do you open without deciding to?</string>
     <string name="b_onboarding_minutes">How much is enough for one day?</string>
     <string name="b_onboarding_last_week">Last week: %1$s a day</string>

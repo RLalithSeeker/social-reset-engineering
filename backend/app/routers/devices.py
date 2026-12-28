@@ -58,6 +58,11 @@ def register_device(
         )
     else:
         device = existing
+        # The signature proves it is the same phone, and its owner may choose another name.
+        if device.display_name != payload.displayName:
+            device.display_name = payload.displayName
+            session.add(device)
+            session.commit()
 
     token = create_device_token(device_id)
     expires_at = datetime.now(timezone.utc).timestamp() + settings.jwt_ttl_seconds

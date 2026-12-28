@@ -116,6 +116,7 @@ class AppContainer(app: Application) {
 
     private val apiClient = ApiClient(BuildConfig.RELAY_BASE_URL, httpClient)
     private val relayAuth = RelayAuth(timeSource) {
+        identity.knownToRelay = true
         apiClient.registerDevice(
             deviceId = identity.deviceId,
             // The Keeper may need the relay before the user has picked a name.
@@ -240,7 +241,7 @@ class AppContainer(app: Application) {
 
     /** Only for somebody who is known to the relay anyway: registering is part of asking for a token. */
     internal fun pushAddressChanged(address: String) {
-        if (!pairingCoordinator.isRegistered) return
+        if (!identity.knownToRelay) return
         appScope.launch {
             try {
                 relayAuth.call { apiClient.putPushToken(it, address) }
@@ -254,7 +255,7 @@ class AppContainer(app: Application) {
 
     /** Throws when the relay cannot be reached. Does nothing for somebody it never heard of. */
     internal suspend fun forgetOnRelay() {
-        if (!BuildConfig.FRIENDS || !pairingCoordinator.isRegistered) return
+        if (!BuildConfig.FRIENDS || !identity.knownToRelay) return
         relayConnection.stop()
         try {
             relayAuth.call { apiClient.deleteDevice(it) }

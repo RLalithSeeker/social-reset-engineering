@@ -3,8 +3,11 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
+from sqlmodel import Session, select
 
+from app import db
 from app.config import get_settings
+from app.models import Device
 from app.security import RateLimiter
 from tests.conftest import new_key, register_device, registration
 
@@ -21,6 +24,15 @@ async def test_register_same_device_same_key_is_ok(client: AsyncClient) -> None:
     _, token1 = await register_device(client, device_id, key)
     _, token2 = await register_device(client, device_id, key)
     assert token1 and token2
+
+
+async def test_a_phone_may_change_its_name(client: AsyncClient) -> None:
+    key = new_key()
+    await client.post("/v1/devices/register", json=registration("renamed-device-01", key))
+    answer = await client.post("/v1/devices/register", json=registration("renamed-device-01", key) | {"displayName": "Sam"})
+    assert answer.status_code == 200
+    with Session(db.engine) as session:
+        assert session.exec(select(Device.display_name).where(Device.device_id == "renamed-device-01")).one() == "Sam"
 
 
 async def test_register_same_device_different_key_conflicts(client: AsyncClient) -> None:

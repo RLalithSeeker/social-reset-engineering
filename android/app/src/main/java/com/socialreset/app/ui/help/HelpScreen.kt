@@ -48,6 +48,7 @@ import com.socialreset.app.ui.kit.PrimaryButton
 import com.socialreset.app.ui.kit.SectionTitle
 import com.socialreset.app.ui.kit.Small
 import com.socialreset.app.ui.kit.SrSheet
+import com.socialreset.app.ui.kit.SrTextField
 import com.socialreset.app.ui.kit.containerViewModel
 import com.socialreset.app.ui.limits.ConfirmDialog
 import com.socialreset.app.ui.theme.Field
@@ -85,8 +86,14 @@ fun HelpRoute(onGuide: () -> Unit, onPrivacy: () -> Unit, onBack: () -> Unit) {
             viewModel.newsSeen()
         }
     }
+    var name by rememberSaveable { mutableStateOf(app.container.pairingCoordinator.displayName) }
     HelpScreen(
         busy = state.busy,
+        name = name,
+        onName = {
+            app.container.pairingCoordinator.rename(it)
+            name = app.container.pairingCoordinator.displayName
+        },
         report = { problemReport(app.container) },
         onGuide = onGuide,
         onSend = { text -> ifPossible { context.send(text) } },
@@ -147,6 +154,8 @@ private fun problemReport(container: AppContainer): String {
 @Composable
 fun HelpScreen(
     busy: Boolean,
+    name: String,
+    onName: (String) -> Unit,
     report: () -> String,
     onGuide: () -> Unit,
     onSend: (String) -> Unit,
@@ -158,6 +167,7 @@ fun HelpScreen(
 ) {
     var reading by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var newName by rememberSaveable { mutableStateOf<String?>(null) }
     PageScreen(title = stringResource(R.string.b_help), onBack = onBack, field = Field.Day) {
         SectionTitle(stringResource(R.string.b_help_section), first = true)
         PlainCard {
@@ -179,6 +189,13 @@ fun HelpScreen(
         }
         SectionTitle(stringResource(R.string.b_your_data))
         PlainCard {
+            if (BuildConfig.FRIENDS) {
+                ListRow(
+                    stringResource(R.string.b_pair_name), detail = name.ifBlank { stringResource(R.string.b_pair_name_text) },
+                    onClick = { newName = name }, chevron = true,
+                )
+                Hairline()
+            }
             ListRow(stringResource(R.string.b_privacy), detail = stringResource(R.string.b_privacy_short), onClick = onPrivacy, chevron = true)
             Hairline()
             ListRow(
@@ -188,6 +205,20 @@ fun HelpScreen(
             )
         }
         Small(stringResource(R.string.b_version, BuildConfig.VERSION_NAME), Modifier.padding(top = 20.dp, bottom = 24.dp))
+    }
+    newName?.let { typed ->
+        SrSheet({ newName = null }, stringResource(R.string.b_pair_name)) {
+            Body(stringResource(R.string.b_your_name_text), Modifier.padding(top = 8.dp, bottom = 12.dp))
+            SrTextField(value = typed, onValueChange = { newName = it }, label = stringResource(R.string.b_pair_name), maxLength = 40)
+            PrimaryButton(
+                stringResource(R.string.b_pair_name_save),
+                {
+                    onName(typed)
+                    newName = null
+                },
+                Modifier.padding(top = 16.dp).fillMaxWidth(), enabled = typed.isNotBlank(),
+            )
+        }
     }
     reading?.let { text ->
         SrSheet({ reading = null }, stringResource(R.string.b_report)) {
