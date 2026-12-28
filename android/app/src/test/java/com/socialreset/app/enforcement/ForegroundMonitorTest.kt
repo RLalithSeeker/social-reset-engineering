@@ -161,4 +161,46 @@ class ForegroundMonitorTest {
         assertEquals(listOf(0L, 2_000L), shownAt)
         assertEquals(1, left)
     }
+
+    @Test
+    fun `a late report about our own screen does not hide the app in front`() = runTest {
+        val monitor = monitor()
+        decide = { blocked }
+        visible = listOf(CHAT.packageName)
+        monitor.onForeground(own)
+        advanceTimeBy(1_501)
+        assertEquals(listOf(1_500L), shownAt)
+    }
+
+    @Test
+    fun `a report that never came is noticed behind the home screen and behind a running limit`() = runTest {
+        for (seen in listOf(Decision.Allow(null), Decision.Allow(600))) {
+            val monitor = monitor()
+            val before = shownAt.size
+            decide = { if (asked.last() == CHAT.packageName) blocked else seen }
+            visible = listOf("home")
+            monitor.onForeground("home")
+            advanceTimeBy(1_100)
+            visible = listOf(CHAT.packageName)
+            advanceTimeBy(2_500)
+            assertEquals(before + 1, shownAt.size)
+        }
+    }
+
+    @Test
+    fun `an old note about usage does not close anything`() = runTest {
+        val monitor = monitor()
+        decide = { if (asked.last() == CHAT.packageName) blocked else Decision.Allow(null) }
+        monitor.onForeground("maps")
+        advanceTimeBy(900)
+        visible = listOf(CHAT.packageName)
+        advanceTimeBy(300)
+        visible = listOf("maps")
+        advanceTimeBy(10_000)
+        assertEquals(emptyList<Long>(), shownAt)
+        // The keyboard and our own block screen over the app are fine as they are.
+        visible = listOf("keyboard")
+        advanceTimeBy(10_000)
+        assertEquals("maps", monitor.current)
+    }
 }

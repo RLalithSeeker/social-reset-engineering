@@ -50,9 +50,9 @@ class ForegroundMonitor(
     fun check() {
         stop()
         val app = current ?: return
+        if (!screenOn) return
         // Our own screens, the block screen included, are never judged.
-        if (app == ownPackage || !screenOn) return
-        job = scope.launch { watch(app) }
+        job = scope.launch { if (app == ownPackage) settle() else watch(app) }
     }
 
     private suspend fun watch(app: String) {
@@ -66,8 +66,14 @@ class ForegroundMonitor(
             }
             when (decision) {
                 is Decision.Allow -> {
-                    val seconds = decision.recheckInSeconds ?: return
-                    delay(seconds.coerceIn(1, MAX_WAIT_SECONDS) * 1000)
+                    val wait = decision.recheckInSeconds?.coerceIn(1, MAX_WAIT_SECONDS)?.times(1000)
+                    if (wait == null) return settle()
+                    if (wait > SETTLE_MILLIS) {
+                        settle()
+                        delay(wait - SETTLE_MILLIS)
+                    } else {
+                        delay(wait)
+                    }
                 }
                 is Decision.Block -> {
                     if (shown == MAX_SHOWS) return leave()
@@ -78,11 +84,31 @@ class ForegroundMonitor(
                     // An app that starts slowly reports its window after ours is up already.
                     if (blockIsUp()) {
                         current = ownPackage
-                        return
+                        return settle()
                     }
                 }
             }
         }
+    }
+
+    /**
+     * When apps replace each other quickly, Android reports some windows late and some never, and the last report is then
+     * not the app in front. What it notes down about usage is right, so that is asked too, twice, before it is believed.
+     * Takes [SETTLE_MILLIS] when all is well.
+     */
+    private suspend fun settle() {
+        for (pause in SETTLE_PAUSES) {
+            delay(pause)
+            val seen = missed() ?: continue
+            delay(SURE_MILLIS)
+            if (missed() == seen) return onForeground(seen)
+        }
+    }
+
+    /** The app that is in front although the last report was about another one. */
+    private suspend fun missed(): String? {
+        val visible = onScreen().filterNot(ignored)
+        return if (current in visible) null else visible.firstOrNull()
     }
 
     /** The first block among the visible apps, or else the soonest moment one of them can run out. */
@@ -108,5 +134,8 @@ class ForegroundMonitor(
         const val MAX_WAIT_SECONDS = 5 * 60L
         const val SHOW_GRACE_MILLIS = 2_000L
         const val MAX_SHOWS = 2
+        val SETTLE_PAUSES = listOf(1_000L, 2_000L)
+        const val SETTLE_MILLIS = 3_000L
+        const val SURE_MILLIS = 500L
     }
 }

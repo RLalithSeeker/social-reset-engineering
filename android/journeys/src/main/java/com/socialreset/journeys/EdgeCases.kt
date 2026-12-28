@@ -204,9 +204,18 @@ class EdgeCases {
         openOurs(fresh = true)
         openLink("socialreset://pair?sid=x")
         SystemClock.sleep(2_500)
-        see(word("b_pair_not_a_code"))
+        // An app nobody has given a name yet asks for it before anything else.
+        if (find(word("b_pair_name_save"), 1.0) != null) {
+            type("Sam")
+            hideKeyboard()
+            tap(word("b_pair_name_save"))
+            see(word("b_pair_offline"))
+        } else {
+            see(word("b_pair_not_a_code"))
+        }
         picture("e09_broken")
         openLink("socialreset://pair?sid=07a85db7-3db7-4c96-9cd5-d58ef8369a6e&code=ABCD2345.AAAAAAAAAAAAAAAAAAAAAA")
+        SystemClock.sleep(1_500)
         if (find(word("b_pair_name_save"), 3.0) != null) {
             type("Sam")
             hideKeyboard()
@@ -285,18 +294,22 @@ class EdgeCases {
     @Test
     fun e13_helpReportAndBackup() {
         newRule("b_limit", THREE)
+        tap(word("b_min", 30))
         tap(word("b_limit_set", word("b_min", 30)))
         see(word("b_limits_add"))
         help()
         picture("e13_help")
         tap(word("b_report"))
         see(word("b_report_send"))
+        assertTrue("The report cannot be read", device.wait(Until.hasObject(By.textContains("Accessibility: yes")), 3_000))
         assertEquals("The report names a limited app", null, find(nameOf(THREE), .5))
         picture("e13_report")
         device.pressBack()
         tap(word("b_backup_save"))
         tap("SAVE")
         see(word("b_backup_saved"))
+        // The message covers the lowest rows while it is there.
+        device.wait(Until.gone(By.text(word("b_backup_saved"))), 12_000)
         tap(word("b_privacy"))
         see(word("b_privacy_stays"))
         picture("e13_privacy")
@@ -306,6 +319,7 @@ class EdgeCases {
         val file = device.wait(Until.findObject(By.textStartsWith("social-reset-")), 10_000)
         file.click()
         see(word("b_backup_restored", 1))
+        device.wait(Until.gone(By.text(word("b_backup_restored", 1))), 12_000)
         tap(word("b_delete_all"))
         see(word("b_delete_yes"))
         picture("e13_delete")

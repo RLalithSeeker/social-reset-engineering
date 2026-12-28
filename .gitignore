@@ -59,3 +59,6 @@ __pycache__/
 # Firebase: the first is public in every app but ours comes from local.properties, the second is a secret
 google-services.json
 *firebase-adminsdk*.json
+
+# iPhone test kit, handed over by hand
+mac-version/

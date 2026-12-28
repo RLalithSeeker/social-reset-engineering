@@ -259,6 +259,8 @@ class AppContainer(app: Application) {
         try {
             relayAuth.call { apiClient.deleteDevice(it) }
         } catch (e: Exception) {
+            // Unknown there: an earlier try worked, and only its answer got lost.
+            if (e is ApiClient.ApiException && e.statusCode == 404) return
             relayConnection.start()
             throw e
         }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -159,33 +160,39 @@ fun HelpScreen(
     var deleting by rememberSaveable { mutableStateOf(false) }
     PageScreen(title = stringResource(R.string.b_help), onBack = onBack, field = Field.Day) {
         SectionTitle(stringResource(R.string.b_help_section), first = true)
-        ListRow(stringResource(R.string.b_guide), detail = stringResource(R.string.b_guide_new_text), onClick = onGuide, chevron = true)
-        Hairline()
-        ListRow(stringResource(R.string.b_report), detail = stringResource(R.string.b_report_text), onClick = { reading = report() }, chevron = true)
+        PlainCard {
+            ListRow(stringResource(R.string.b_guide), detail = stringResource(R.string.b_guide_new_text), onClick = onGuide, chevron = true)
+            Hairline()
+            ListRow(stringResource(R.string.b_report), detail = stringResource(R.string.b_report_text), onClick = { reading = report() }, chevron = true)
+        }
         SectionTitle(stringResource(R.string.b_backup))
-        ListRow(
-            stringResource(R.string.b_backup_save), detail = stringResource(R.string.b_backup_save_text),
-            onClick = onSave.takeIf { !busy }, chevron = true,
-        )
-        Hairline()
-        ListRow(
-            stringResource(R.string.b_backup_restore), detail = stringResource(R.string.b_backup_restore_text),
-            onClick = onRestore.takeIf { !busy }, chevron = true,
-        )
+        PlainCard {
+            ListRow(
+                stringResource(R.string.b_backup_save), detail = stringResource(R.string.b_backup_save_text),
+                onClick = onSave.takeIf { !busy }, chevron = true,
+            )
+            Hairline()
+            ListRow(
+                stringResource(R.string.b_backup_restore), detail = stringResource(R.string.b_backup_restore_text),
+                onClick = onRestore.takeIf { !busy }, chevron = true,
+            )
+        }
         SectionTitle(stringResource(R.string.b_your_data))
-        ListRow(stringResource(R.string.b_privacy), detail = stringResource(R.string.b_privacy_short), onClick = onPrivacy, chevron = true)
-        Hairline()
-        ListRow(
-            stringResource(R.string.b_delete_all),
-            detail = stringResource(if (busy) R.string.b_working else R.string.b_delete_all_text),
-            onClick = { deleting = true }.takeIf { !busy }, chevron = true,
-        )
+        PlainCard {
+            ListRow(stringResource(R.string.b_privacy), detail = stringResource(R.string.b_privacy_short), onClick = onPrivacy, chevron = true)
+            Hairline()
+            ListRow(
+                stringResource(R.string.b_delete_all),
+                detail = stringResource(if (busy) R.string.b_working else R.string.b_delete_all_text),
+                onClick = { deleting = true }.takeIf { !busy }, chevron = true,
+            )
+        }
         Small(stringResource(R.string.b_version, BuildConfig.VERSION_NAME), Modifier.padding(top = 20.dp, bottom = 24.dp))
     }
     reading?.let { text ->
         SrSheet({ reading = null }, stringResource(R.string.b_report)) {
             Body(stringResource(R.string.b_report_sheet), Modifier.padding(top = 8.dp, bottom = 12.dp))
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Small(text) }
+            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) { Small(text) }
             PrimaryButton(
                 stringResource(R.string.b_report_send),
                 {
