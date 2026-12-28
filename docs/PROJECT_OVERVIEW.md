@@ -56,9 +56,4 @@ Messages that hint at danger, and orders to the Keeper instead of reasons, are a
 
 ## Code
 
-Android, `com.socialreset.app`: `rules/` and `enforcement/` decide and block, `usage/` counts,
-`passes/`, `keeper/`, `focus/`, `social/` and `pairing/` (people), `insights/`, `ui/` (`crew/` plays
-the pictures of the characters, made in Blender by `design/keeper`, `kit/` holds shared parts, `theme/` the design tokens).
-
-Backend, `backend/app`: `routers/` for devices, pairing, sessions, progress, the Keeper and the
-WebSocket. See [its README](../backend/README.md).
+Where everything lives and what hangs together: [ARCHITECTURE.md](ARCHITECTURE.md).

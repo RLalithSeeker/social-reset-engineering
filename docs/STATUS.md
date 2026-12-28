@@ -29,7 +29,6 @@ second phone was a script that speaks the real protocol, written separately from
 - Phones from other makers, above all those that stop background services.
 - On the phone: scanning a code with the camera, vibration, a restart, and days of normal use.
 - TalkBack from start to end.
-- A release build signed with the final key, and one with a relay address, on a real phone.
 
 ## Known gaps
 
@@ -38,4 +37,5 @@ second phone was a script that speaks the real protocol, written separately from
 - Picture-in-picture is not judged. Seeing it would need permission to read the screen's contents.
 - Removing a person tells their phone only if a request is open. Their requests are refused either way.
 - The emergency number follows the country of the mobile network, from a table written by hand. Where the table has nothing, it is 112.
-- Waking a phone for a friend's request is tested against a stand-in for Google, not yet with a real project and two phones.
+- Waking a phone for a friend's request works with the live server and an emulator, not yet tried with two real phones.
+- Ending a Pass early loses the minutes that were left.

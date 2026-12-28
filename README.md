@@ -70,7 +70,7 @@ notice when a limited app opens). It reads the name of the app in front, not wha
 | `backend/` | The relay: FastAPI, SQLite ([its README](backend/README.md)) |
 | `design/keeper/` | The Keeper in 3D: Blender scripts that model it and render the pictures the app plays |
 | `training/` | The sorter that reads reasons on the phone, and its test sentences |
-| `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [state of the work](docs/STATUS.md), [traps](docs/04_TRAPS.md), [small group test](docs/SMALL_GROUP_TEST.md), [going public](docs/GOING_PUBLIC.md) |
+| `docs/` | [Overview](docs/PROJECT_OVERVIEW.md), [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [state of the work](docs/STATUS.md), [traps](docs/04_TRAPS.md), [small group test](docs/SMALL_GROUP_TEST.md), [going public](docs/GOING_PUBLIC.md) |
 
 ## Known limits
 
