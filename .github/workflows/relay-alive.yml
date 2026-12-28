@@ -1,0 +1,14 @@
+# Asks the relay whether it is there. If not, the run fails and GitHub writes to the owner.
+# It also keeps the free host from putting the relay to sleep for long.
+name: relay alive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: curl --fail --silent --show-error --max-time 90 --retry 4 --retry-delay 20 --retry-all-errors https://social-reset-relay.onrender.com/healthz

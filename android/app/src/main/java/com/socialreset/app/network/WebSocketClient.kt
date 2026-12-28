@@ -11,7 +11,7 @@ import java.net.URLEncoder
 
 class WebSocketClient(
     private val wsBaseUrl: String,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = RelayHttp.client,
 ) {
     interface Listener {
         fun onEvent(event: RelayEvent)

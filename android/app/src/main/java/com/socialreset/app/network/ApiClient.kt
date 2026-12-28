@@ -58,7 +58,7 @@ interface ProgressApi {
 
 class ApiClient(
     private val baseUrl: String,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = RelayHttp.client,
     private val retryPolicy: RetryPolicy = RetryPolicy(),
 ) : ResetRelayApi, KeeperApi, ProgressApi {
     data class ProgressItem(val senderDeviceId: String, val payload: Map<String, Any?>, val signature: String)
