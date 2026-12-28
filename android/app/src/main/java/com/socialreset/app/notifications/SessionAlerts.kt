@@ -32,6 +32,9 @@ class SessionAlerts(
     interface Sink {
         fun focusPhaseChanged(session: FocusSession, tick: FocusTick)
         fun focusFinished(session: FocusSession)
+
+        /** The state itself, after every change. Null when there is no session. */
+        fun focusNow(session: FocusSession?, tick: FocusTick?)
         fun passEnding(pass: Pass, secondsLeft: Long)
     }
 
@@ -55,8 +58,10 @@ class SessionAlerts(
     }
 
     private suspend fun checkFocus(): Long? {
-        val session = focus.current.value ?: return null
-        val tick = focus.tick(session)
+        val session = focus.current.value
+        val tick = session?.let(focus::tick)
+        sink.focusNow(session, tick)
+        if (session == null || tick == null) return null
         if (tick.phase == FocusPhase.PAUSED) return tick.pauseSecondsLeft
         val phase = "${session.id}/${tick.round}/${tick.phase}"
         val seen = store.get(FOCUS)

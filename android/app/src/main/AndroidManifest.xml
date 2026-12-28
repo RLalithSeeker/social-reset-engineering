@@ -106,6 +106,10 @@
             android:name=".notifications.AlertReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".notifications.NotificationReceiver"
+            android:exported="false" />
+
         <!-- Firebase starts from our own code, and only in builds that know a project. -->
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"

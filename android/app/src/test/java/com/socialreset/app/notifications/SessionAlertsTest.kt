@@ -25,6 +25,7 @@ class SessionAlertsTest {
     private val sink = object : SessionAlerts.Sink {
         override fun focusPhaseChanged(session: FocusSession, tick: FocusTick) { sent += "${tick.phase} ${tick.round}" }
         override fun focusFinished(session: FocusSession) { sent += "finished" }
+        override fun focusNow(session: FocusSession?, tick: FocusTick?) = Unit
         override fun passEnding(pass: Pass, secondsLeft: Long) { sent += "pass $secondsLeft" }
     }
 

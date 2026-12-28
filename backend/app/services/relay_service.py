@@ -174,7 +174,8 @@ def relay_event(
 #
 # A phone that lost signal leaves a socket that still accepts sends, so sending is
 # only an attempt. An event counts as delivered once the client says anything
-# afterwards or closes cleanly; MAX_DELIVERY_ATTEMPTS bounds repeats otherwise.
+# afterwards. Closing is no answer, however politely: the event may have crossed it.
+# MAX_DELIVERY_ATTEMPTS bounds repeats otherwise.
 
 MAX_DELIVERY_ATTEMPTS = 3
 

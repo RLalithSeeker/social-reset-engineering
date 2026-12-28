@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import logging
 from contextlib import asynccontextmanager
 
@@ -74,22 +75,33 @@ async def validation_error(_: Request, error: RequestValidationError) -> Respons
     return Response(json.dumps({"detail": detail}), status_code=422, media_type="application/json")
 
 
+async def stay_awake(url: str) -> None:
+    """The free host puts a server to sleep after 15 minutes without a request from outside. Sleeping, it answers a friend late."""
+    async with httpx.AsyncClient(timeout=30) as client:
+        while True:
+            await asyncio.sleep(600)
+            try:
+                await client.get(url + "/healthz")
+            except httpx.HTTPError:
+                pass  # The next one comes in ten minutes.
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
     init_engine()
     create_all()
-    cleanup_task = None
+    tasks = []
     if settings.cleanup_interval_seconds > 0:
-        cleanup_task = asyncio.create_task(cleanup_loop())
+        tasks.append(asyncio.create_task(cleanup_loop()))
+    # Set by Render only.
+    if url := os.environ.get("RENDER_EXTERNAL_URL"):
+        tasks.append(asyncio.create_task(stay_awake(url)))
     async with httpx.AsyncClient(timeout=settings.keeper_timeout_seconds) as app.state.provider_client:
         yield
-    if cleanup_task:
-        cleanup_task.cancel()
-        try:
-            await cleanup_task
-        except asyncio.CancelledError:
-            pass
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 def create_app() -> FastAPI:

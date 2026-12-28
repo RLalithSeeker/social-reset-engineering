@@ -72,4 +72,6 @@ data class CheckInState(
     /** True when the last answer came from the phone instead of the server. */
     val offline: Boolean,
     val rememberSuggestion: String?,
+    /** The most that may be chosen instead of [offer]. */
+    val most: Int? = null,
 )

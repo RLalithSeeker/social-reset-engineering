@@ -69,7 +69,7 @@ Render runs the relay, Neon keeps its data, Firebase wakes the phones. None of t
    fcmSenderId=<project_number>
    ```
 
-6. Let a free uptime service ask `/healthz` every 10 minutes. It tells you when the relay is down, and it keeps Render from putting it to sleep.
+6. On Render the relay asks its own public `/healthz` every 10 minutes, so the free plan does not put it to sleep. A free uptime service can also ask it, to tell you when the relay is down.
 
 What free means here: Render sleeps after 15 minutes without a visit and then needs about a minute to wake
 ([limits](https://render.com/docs/free)). Neon has 1 GB and 100 hours of computing a month

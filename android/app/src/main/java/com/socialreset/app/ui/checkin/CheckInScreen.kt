@@ -113,22 +113,20 @@ internal fun ColumnScope.TalkHands(ui: BlockUi, actions: BlockActions, onAsk: ()
 @Composable
 internal fun ColumnScope.OfferHands(ui: BlockUi, actions: BlockActions, onAsk: () -> Unit) {
     val minutes = ui.chat?.offer ?: return
-    val longer = stringResource(R.string.a_say_longer)
     Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.a_minute_pass, minutes), style = SrType.headlineSmall, color = LocalField.current.ink, textAlign = TextAlign.Center)
         Small(stringResource(R.string.a_app_until, ui.app.label, clockTime(ui.now + minutes * 60L)))
     }
-    PrimaryButton(pluralStringResource(R.plurals.a_take_minutes, minutes, minutes), actions.onTakeOffer, loading = ui.busy)
-    val cap = KeeperPolicy.capMinutes(ui.keeper.strictness)
-    if (minutes < cap) {
-        ButtonPair(
-            first = { SoftButton(longer, { actions.onSend(longer) }, it, enabled = !ui.busy) },
-            second = { SoftButton(stringResource(R.string.a_leave_it), actions.onHome, it) },
-        )
-        Small(stringResource(R.string.a_most_at_a_time, cap), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-    } else {
-        SoftButton(stringResource(R.string.a_leave_it), actions.onHome)
+    val most = ui.chat.most ?: minutes
+    val choices = KeeperPolicy.choices(minutes, most)
+    if (choices.size > 1) {
+        ChipRow {
+            choices.forEach { Chip(stringResource(R.string.b_min, it), it == minutes, { if (!ui.busy) actions.onMinutes(it) }) }
+        }
     }
+    PrimaryButton(pluralStringResource(R.plurals.a_take_minutes, minutes, minutes), actions.onTakeOffer, loading = ui.busy)
+    SoftButton(stringResource(R.string.a_leave_it), actions.onHome)
+    if (choices.size > 1) Small(stringResource(R.string.a_most_at_a_time, most), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
     AskOrEmergency(ui, actions, onAsk, brief = true)
 }
 

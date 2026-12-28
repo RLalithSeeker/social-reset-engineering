@@ -231,6 +231,8 @@ class BlockViewModel(
         viewModelScope.launch { checkIn.send(text) }
     }
 
+    fun chooseMinutes(minutes: Int) = once { checkIn.chooseMinutes(minutes) }
+
     fun takeOffer() = once { checkIn.acceptOffer() }
 
     fun answerMemory(accept: Boolean) = once { checkIn.acceptMemory(accept) }

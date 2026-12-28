@@ -161,13 +161,14 @@ def test_ws_backlog_skips_expired_events_and_other_devices() -> None:
             assert nothing_waiting(ws)
 
 
-def test_ws_event_lost_on_a_dead_socket_is_repeated_but_not_forever() -> None:
+@pytest.mark.parametrize("code", [1000, 1005, 1006])
+def test_ws_event_that_nobody_confirmed_is_repeated_but_not_forever(code: int) -> None:
     with TestClient(app) as client:
         link = Offline(client)
         link.send("e1")
         for _ in range(3):
             with link.connect() as ws:
                 assert received(ws, 1) == ["e1"]
-                ws.close(code=1006)
+                ws.close(code=code)
         with link.connect() as ws:
             assert nothing_waiting(ws)

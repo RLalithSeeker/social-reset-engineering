@@ -124,6 +124,7 @@ class BlockActions(
 
     val onCheckIn: () -> Unit = {},
     val onSend: (String) -> Unit = {},
+    val onMinutes: (Int) -> Unit = {},
     val onTakeOffer: () -> Unit = {},
     val onMemory: (Boolean) -> Unit = {},
     val onAsk: (Person) -> Unit = {},

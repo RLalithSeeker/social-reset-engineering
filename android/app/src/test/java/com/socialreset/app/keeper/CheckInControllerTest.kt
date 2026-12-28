@@ -301,4 +301,18 @@ class CheckInControllerTest {
         today.save(today.profile.first())
         assertEquals("everybody is asked once it exists", null, keeper.profile.first().cloud)
     }
+
+    @Test
+    fun `other minutes can be chosen, up to what is allowed`() = runTest {
+        door.open(CHAT, cause)
+        door.chooseMinutes(15)
+        assertNull("nothing on the table yet", state.offer)
+        door.send("I need to reply to my boss, 5 minutes")
+        assertEquals(listOf(5, 10, 15), KeeperPolicy.choices(state.offer!!, state.most!!))
+        door.chooseMinutes(600)
+        assertEquals(15, state.offer)
+        door.chooseMinutes(10)
+        val pass = door.acceptOffer()!!
+        assertEquals(600L, pass.expiresAt - pass.issuedAt)
+    }
 }

@@ -54,6 +54,7 @@ class BlockOverlayActivity : ComponentActivity() {
             onCallSomeone = { dial(null) },
             onCheckIn = viewModel::openChat,
             onSend = viewModel::send,
+            onMinutes = viewModel::chooseMinutes,
             onTakeOffer = viewModel::takeOffer,
             onMemory = viewModel::answerMemory,
             onAsk = viewModel::ask,

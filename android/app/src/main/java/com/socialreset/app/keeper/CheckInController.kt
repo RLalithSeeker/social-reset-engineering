@@ -85,6 +85,7 @@ class CheckInController(
             messages = talk.messages,
             thinking = false,
             offer = talk.offer,
+            most = talk.ceiling,
             holdUntil = holdUntil,
             passStarted = null,
             offline = false,
@@ -97,6 +98,16 @@ class CheckInController(
         val message = text.trim().take(ChatMessage.MAX_TEXT)
         if (message.isEmpty() || _state.value?.thinking == true) return
         exclusive { answer(message) }
+    }
+
+    /** Fewer or more minutes than offered, but never more than this reason was worth. */
+    suspend fun chooseMinutes(minutes: Int) = exclusive {
+        val current = _state.value ?: return@exclusive
+        val most = talk.ceiling ?: return@exclusive
+        if (talk.offer == null || current.passStarted != null) return@exclusive
+        talk = talk.copy(offer = minutes.coerceIn(1, most))
+        save(current.app.packageName)
+        show(current) { it.copy(offer = talk.offer) }
     }
 
     /** Takes the minutes on the table. Null when there is no offer or it is no longer valid. */
@@ -231,6 +242,7 @@ class CheckInController(
             it.copy(
                 messages = talk.messages,
                 offer = talk.offer,
+                most = talk.ceiling,
                 offline = reply == null && !here && profile.cloud == true,
                 rememberSuggestion = reply?.remember?.trim()?.take(MemoryNote.MAX_TEXT)?.ifEmpty { null },
             )

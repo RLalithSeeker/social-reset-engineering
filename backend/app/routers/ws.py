@@ -19,9 +19,6 @@ logger = logging.getLogger("socialreset")
 router = APIRouter(tags=["ws"])
 
 
-CLEAN_CLOSE_CODES = (1000, 1001, 1005)
-
-
 async def _send_loop(websocket: WebSocket, outbox: asyncio.Queue, sent: list[int]) -> None:
     while True:
         row_id, raw = await outbox.get()
@@ -97,9 +94,7 @@ async def device_ws(websocket: WebSocket, device_id: str) -> None:
             except asyncio.TimeoutError:
                 await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="idle timeout")
                 break
-            except WebSocketDisconnect as closed:
-                if closed.code in CLEAN_CLOSE_CODES:
-                    _confirm(sent)
+            except WebSocketDisconnect:
                 break
     finally:
         ws_fanout.unsubscribe(device_id, outbox)

@@ -261,6 +261,7 @@ class AppContainer(app: Application) {
             behaviorRepository.pruneOlderThan(timeSource.wallClockSeconds() - 2 * 24 * 3600L)
             sessionAlerts.run()
         }
+        appScope.launch { passManager.observeActive().collect(notifier::showOpen) }
         appScope.launch { usage.save() }
         appScope.launch { expireSessions() }
         appScope.launch {

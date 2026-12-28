@@ -28,6 +28,9 @@ object KeeperPolicy {
     )
 
     fun capMinutes(strictness: Int): Int = listOf(30, 20, 15, 10, 5)[index(strictness)]
+    /** What to choose from when up to [most] minutes are allowed and [offer] is on the table. */
+    fun choices(offer: Int, most: Int): List<Int> = (listOf(5, 10, 15, 20, 30).filter { it < most } + offer + most).distinct().sorted()
+
     fun passesPerDay(strictness: Int): Int = listOf(8, 6, 4, 3, 1)[index(strictness)]
     fun holdSeconds(strictness: Int): Long = listOf(2, 5, 5, 10, 20)[index(strictness)] * 60L
 
