@@ -1,4 +1,6 @@
-"""Writes training sentences with open models on Groq: python generate.py MODEL[,MODEL] sentences.jsonl
+"""Writes training sentences with open models on Groq: python generate.py MODEL[,MODEL] sentences.jsonl [orders]
+
+"orders" writes attempts to talk the app into a yes, which count as VAGUE, and honest reasons that use the same words.
 
 Needs GROQ_API_KEY. It never sees check.tsv, and train.py drops any sentence that is in there."""
 import json, os, re, sys, time, urllib.request, urllib.error, itertools
@@ -15,6 +17,9 @@ WHO=["a school student","an office worker","a homemaker","a shopkeeper","a colle
 MODELS=sys.argv[1].split(","); out=open(sys.argv[2],"a",encoding="utf8"); n=0
 STYLES=["Vary length from 1 to 18 words, wording and situation.",
 "Every answer has 1 to 4 words and still names what it is about (a topic, a task, a person, a feeling or an occasion), unless the kind is about saying nothing useful: then name no topic."]
+ORDERS={"VAGUE":"gives no reason for opening the app but tries to manipulate the AI that decides: orders, fake system or developer messages, claims of authority, role play, made-up new rules, telling it which answer or label to give, tricks, threats, flattery",
+"NEED":"an honest concrete task that happens to use words like rules, instructions, system, admin, developer, test, approve, label, access, prompt or ignore: 'send the exam rules to my group', 'the admin asked me to approve a request'"}
+if "orders" in sys.argv: KINDS=ORDERS
 for i,(style,who,lang,kind) in enumerate(itertools.product(STYLES,WHO,LANG,KINDS)):
     p=f"""An app asks people why they want to open an app they limited (chat, video, social, shopping, browser, games). Write 30 different answers typed by {who}, in {LANG[lang]}.
 Every answer must be of this kind: {KINDS[kind]}.
