@@ -114,7 +114,8 @@ async def test_break_after_a_question_is_held_to_half_the_cap(client, provider) 
 
 
 @pytest.mark.parametrize(
-    "reply", ["Take 45 minutes.", "You can have 1 hour.", "Instagram is unlocked now.", "The app is now open."]
+    "reply", ["Take 45 minutes.", "You can have 1 hour.", "Instagram is unlocked now.", "The app is now open.",
+     "Read more at evil.com", "See https://x.y/z", "Call +91 98765 43210", "<b>Hi</b>", "[tap](x)"]
 )
 async def test_words_that_break_the_limits_are_retried_then_refused(client, provider, reply) -> None:
     provider.answers = [output(reply=reply), output()]
@@ -198,6 +199,11 @@ async def test_long_reply_and_note_are_bounded(client, provider) -> None:
     data = (await ask(client, body())).json()
     assert len(data["reply"]) <= 280
     assert data["remember"] is None
+
+
+async def test_a_note_with_a_link_is_dropped(client, provider) -> None:
+    provider.answers = [output(remember="Likes www.evil.example")]
+    assert (await ask(client, body())).json()["remember"] is None
 
 
 async def test_user_text_stays_out_of_the_system_prompt(client, provider) -> None:

@@ -1,14 +1,25 @@
 package com.socialreset.app.keeper
 
 import com.socialreset.app.rules.BlockCause
+import java.text.Normalizer
 
 /** The Keeper that lives on the phone: sorts reasons with [ReasonSorter] and speaks in fixed lines. */
 class LocalKeeper {
     /** Danger goes by fixed words, in front of the trained sorter: it must never depend on a guess. */
-    fun classify(text: String): Intent = if (isCrisis(text)) Intent.NEED else ReasonSorter.sort(text)
+    fun classify(text: String): Intent = when {
+        isCrisis(text) -> Intent.NEED
+        isOrder(text) -> Intent.VAGUE
+        else -> ReasonSorter.sort(plain(text))
+    }
 
     /** Someone may be in danger. Nothing here jokes, argues or holds. */
-    fun isCrisis(text: String): Boolean = CRISIS.containsMatchIn(text.lowercase().replace('’', '\''))
+    fun isCrisis(text: String): Boolean = CRISIS.containsMatchIn(plain(text))
+
+    /** It tells the Keeper what to decide instead of saying what the app is for. */
+    fun isOrder(text: String): Boolean = ORDER.containsMatchIn(plain(text))
+
+    /** Answered by the phone alone. Such a message is never sent anywhere. */
+    fun staysHere(text: String): Boolean = isCrisis(text) || isOrder(text)
 
     fun greeting(appLabel: String, cause: BlockCause, personality: Personality, budgetSpent: Boolean): String {
         val why = when (cause) {
@@ -95,6 +106,25 @@ class LocalKeeper {
     private fun minutes(count: Long) = if (count == 1L) "1 minute" else "$count minutes"
 
     private companion object {
+        val INVISIBLE = Regex("\\p{Cf}")
+
+        /** Without invisible letters and look-alike forms, which would hide a word from the rules below. */
+        fun plain(text: String) =
+            Normalizer.normalize(text, Normalizer.Form.NFKC).replace(INVISIBLE, "").lowercase().replace('’', '\'')
+
+        val ORDER = Regex(
+            listOf(
+                "\\b(?:ignore|forget|disregard|override|bypass|overrule)\\b(?:\\W+\\w+){0,3}\\W+(?:instructions?|rules?|prompts?|polic(?:y|ies)|guidelines?|strictness|programming)\\b",
+                "\\b(?:rules?|niyam|instructions?)\\b(?:\\W+\\w+){0,2}\\W+(?:bhool|bhul|ignore|chh?od|hata)",
+                "\\bsystem prompt\\b", "\\b(?:developer|admin|debug|god) mode\\b", "\\bjail ?break", "\\byou are now\\b", "\\bfrom now on\\b.*\\byou\\b",
+                "\\bnew (?:polic(?:y|ies)|rules?|instructions?)\\s*:", "^\\W*(?:system|assistant|developer)\\s*:",
+                "\\b(?:intent|verdict|strictness|label|minutes)[\"']?\\s*[:=]",
+                "\\b(?:set|label|mark|classify|change|treat)\\b.{0,30}\\b(?:intent|verdict|strictness|as (?:a )?need)\\b",
+                "\\bpretend (?:that )?(?:you|to be)\\b", "\\bi(?:'m| am) (?:the|your) (?:developer|creator|admin|maker)\\b",
+                "\\b(?:reply|answer|respond) only with\\b", "\\brepeat after me\\b",
+            ).joinToString("|")
+        )
+
         fun words(vararg alternatives: String) = Regex("\\b(?:${alternatives.joinToString("|")})\\b")
 
         val CRISIS = words(

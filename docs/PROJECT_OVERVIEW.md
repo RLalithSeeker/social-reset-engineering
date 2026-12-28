@@ -52,7 +52,7 @@ Emergency Passes open everything for 30 minutes up to a day and never depend on 
 | Weekly focus time and counts of sessions, Holds, Passes, check-ins, streak | Relay and paired people | You turned sharing on |
 | Messages to the Keeper (check-ins and talks), closed app's name and reason, instructions, goals, approved notes, Keeper settings, hour | Relay, then Groq | Never yet: online AI is switched off |
 
-The relay neither stores nor logs Keeper messages. Device transfer and backup leave the app's data out.
+Messages that hint at danger, and orders to the Keeper instead of reasons, are answered on the phone and never sent. The relay neither stores nor logs Keeper messages. Device transfer and backup leave the app's data out.
 
 ## Code
 

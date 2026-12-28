@@ -68,9 +68,10 @@ class TalkController(
     private suspend fun answer(message: String) {
         val mine = generation
         val profile = keeper.profile.first()
-        val shareable = profile.cloud == true
+        val here = local.staysHere(message)
+        val shareable = profile.cloud == true && !here
         append(ChatMessage(true, message, shareable))
-        val reply = remote.reply(
+        val reply = if (here) null else remote.reply(
             KeeperPrompt(
                 talk = true,
                 messages = _messages.value,

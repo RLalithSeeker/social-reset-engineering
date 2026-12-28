@@ -55,7 +55,7 @@ class RemoteKeeper(
     private val auth: RelayAuth,
 ) {
     suspend fun reply(prompt: KeeperPrompt): KeeperReply? = if (prompt.profile.cloud != true) null else try {
-        withTimeoutOrNull(MAX_WAIT_MILLIS) { auth.call { token -> api.keeperReply(token, prompt.toBody()) } }?.takeIf { it.reply.isNotBlank() }
+        withTimeoutOrNull(MAX_WAIT_MILLIS) { auth.call { token -> api.keeperReply(token, prompt.toBody()) } }?.let(::checked)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -63,7 +63,17 @@ class RemoteKeeper(
         null
     }
 
+    /** The words of a stranger: too long, or with a link, a number to call or code in them, they are not shown. */
+    private fun checked(answer: KeeperReply): KeeperReply? =
+        if (answer.reply.isBlank() || !harmless(answer.reply)) null
+        else answer.copy(remember = answer.remember?.takeIf { harmless(it) && !LocalKeeper().isOrder(it) })
+
+    private fun harmless(text: String) = text.length <= MAX_REPLY && !FOREIGN.containsMatchIn(text)
+
     private companion object {
+        const val MAX_REPLY = 400
+        val FOREIGN = Regex("://|\\bwww\\.|\\b[\\w-]+\\.(?:com|net|org|io|in|app|me|ly|co|xyz|info)\\b|(?:\\d[ ()-]*){7,}|[<>{}`]|]\\(|\\p{Cf}", RegexOption.IGNORE_CASE)
+
         /** Signing in to the relay included: someone is waiting. */
         const val MAX_WAIT_MILLIS = 10_000L
     }

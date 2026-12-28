@@ -51,6 +51,11 @@ _MINUTES = re.compile(r"(\d+)\s*-?\s*(?:more\s+)?(?:m|mins?|minutes?)\b", re.I)
 _HOURS = re.compile(r"(\d+)\s*-?\s*(?:more\s+)?(?:h|hrs?|hours?)\b", re.I)
 _CLAIMS_OPEN = re.compile(r"\bunlocked\b|\b(?:it|app) is (?:now )?open\b", re.I)
 
+# A link, a number to call or code has no place in the Keeper's words, whoever talked the model into it.
+_FOREIGN = re.compile(
+    r"://|\bwww\.|\b[\w-]+\.(?:com|net|org|io|in|app|me|ly|co|xyz|info)\b|(?:\d[ ()-]*){7,}|[<>{}`]|\]\(", re.I
+)
+
 
 class KeeperUnavailable(Exception):
     """No key, a provider error, or no usable answer. Carries no message text."""
@@ -204,6 +209,8 @@ def finish(req: KeeperReplyRequest, raw: str) -> KeeperReplyResponse:
     except ValidationError:
         raise _InvalidOutput from None
     check_in = req.mode == "check_in"
+    if _FOREIGN.search(out.reply):
+        raise _InvalidOutput
 
     if out.danger:
         # NEED passes at every strictness, so the phone never answers distress with a hold.
@@ -220,7 +227,7 @@ def finish(req: KeeperReplyRequest, raw: str) -> KeeperReplyResponse:
     if not reply or _CLAIMS_OPEN.search(reply):
         raise _InvalidOutput
     remember = " ".join((out.remember or "").split())
-    remember = remember if 0 < len(remember) <= NOTE_MAX else None
+    remember = remember if 0 < len(remember) <= NOTE_MAX and not _FOREIGN.search(remember) else None
     if not check_in:
         return KeeperReplyResponse(reply=reply, remember=remember)
 
