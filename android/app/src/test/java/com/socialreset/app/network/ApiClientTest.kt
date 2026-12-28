@@ -112,4 +112,17 @@ class ApiClientTest {
         assertEquals("dev-a", result.peerDeviceId)
         assertEquals("sig", result.peerSigningPublicKey)
     }
+
+    @Test
+    fun pushTokenAndDeleteReachTheRoutesOfThePhoneItself() = runTest {
+        repeat(2) { server.enqueue(MockResponse().setResponseCode(204)) }
+        client.putPushToken("token", "abc")
+        client.deleteDevice("token")
+        val put = server.takeRequest()
+        assertEquals("PUT /v1/devices/me/push-token", "${put.method} ${put.path}")
+        assertEquals("""{"token":"abc"}""", put.body.readUtf8())
+        val delete = server.takeRequest()
+        assertEquals("DELETE /v1/devices/me", "${delete.method} ${delete.path}")
+        assertEquals("Bearer token", delete.getHeader("Authorization"))
+    }
 }

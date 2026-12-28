@@ -56,6 +56,7 @@ class PolicyEngine(private val zone: () -> ZoneId = { ZoneId.systemDefault() }) 
 
         val today = Instant.ofEpochSecond(now).atZone(zone()).toLocalDate()
         val limits = rules.filterIsInstance<DailyLimit>()
+        var ending: LimitEnding? = null
         limits.filter { today.dayOfWeek.value in it.days }.forEach { rule ->
             val used = if (rule.shared) rule.apps.distinctBy { it.packageName }.sumOf { state.usedSeconds[it.packageName] ?: 0 }
             else state.usedSeconds[packageName] ?: 0
@@ -64,13 +65,18 @@ class PolicyEngine(private val zone: () -> ZoneId = { ZoneId.systemDefault() }) 
                 return Decision.Block(rule.apps.find(packageName)!!, BlockCause.LimitReached(rule, used))
             }
             boundaries += now + left
+            val warn = rule.warnSeconds ?: return@forEach
+            if (left > warn) boundaries += now + left - warn
+            else if (left < (ending?.secondsLeft ?: Long.MAX_VALUE)) ending = LimitEnding(rule, rule.apps.find(packageName)!!, left)
         }
 
         rules.filterIsInstance<Schedule>().mapNotNullTo(boundaries) { schedules.nextStart(it, now) }
         // At midnight usage starts over and tomorrow's limits apply.
         if (limits.isNotEmpty()) boundaries += today.plusDays(1).atStartOfDay(zone()).toEpochSecond()
 
-        return boundaries.minOrNull()?.let { allowUntil(it, now) } ?: Decision.Allow(null)
+        val next = boundaries.minOrNull() ?: return Decision.Allow(null)
+        // Midnight or a schedule may come first, and then the warning would be wrong.
+        return allowUntil(next, now).copy(ending = ending?.takeIf { now + it.secondsLeft <= next })
     }
 
     private fun allowUntil(epochSeconds: Long, now: Long) = Decision.Allow((epochSeconds - now).coerceAtLeast(1))

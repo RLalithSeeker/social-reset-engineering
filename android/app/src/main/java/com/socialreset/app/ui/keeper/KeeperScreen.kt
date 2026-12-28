@@ -59,11 +59,11 @@ import com.socialreset.app.ui.theme.Field
 import kotlinx.coroutines.delay
 
 @Composable
-fun KeeperRoute(onTalk: () -> Unit, onInstructions: () -> Unit, onMemory: () -> Unit, onGuide: () -> Unit) {
+fun KeeperRoute(onTalk: () -> Unit, onInstructions: () -> Unit, onMemory: () -> Unit, onHelp: () -> Unit) {
     val viewModel = containerViewModel { container, _ -> KeeperViewModel(container.keeperRepository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     KeeperScreen(
-        state, onTalk, onInstructions, onMemory, onGuide,
+        state, onTalk, onInstructions, onMemory, onHelp,
         viewModel::setPersonality, viewModel::setStrictness, viewModel::rename, viewModel::setCloud,
     )
 }
@@ -96,7 +96,7 @@ fun KeeperScreen(
     onTalk: () -> Unit,
     onInstructions: () -> Unit,
     onMemory: () -> Unit,
-    onGuide: () -> Unit,
+    onHelp: () -> Unit,
     onPersonality: (Personality) -> Unit,
     onStrictness: (Int) -> Unit,
     onRename: (String) -> Unit,
@@ -167,7 +167,7 @@ fun KeeperScreen(
             )
             Hairline()
         }
-        ListRow(stringResource(R.string.b_guide), detail = stringResource(R.string.b_guide_new_text), onClick = onGuide, chevron = true)
+        ListRow(stringResource(R.string.b_help), detail = stringResource(R.string.b_help_text), onClick = onHelp, chevron = true)
         Spacer(Modifier.height(24.dp))
     }
     if (renaming) RenameSheet(profile.name, { renaming = false; onRename(it) }) { renaming = false }

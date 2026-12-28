@@ -37,4 +37,5 @@ second phone was a script that speaks the real protocol, written separately from
   the app is opened (`WakeJob`). Seen on an emulator that was short of memory.
 - Picture-in-picture is not judged. Seeing it would need permission to read the screen's contents.
 - Removing a person tells their phone only if a request is open. Their requests are refused either way.
-- The Keeper's crisis answer offers to call 112, which is not the emergency number everywhere.
+- The emergency number follows the country of the mobile network, from a table written by hand. Where the table has nothing, it is 112.
+- Waking a phone for a friend's request is tested against a stand-in for Google, not yet with a real project and two phones.

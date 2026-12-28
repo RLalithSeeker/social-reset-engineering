@@ -5,6 +5,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -75,5 +76,23 @@ class RelayConnectionTest {
         advanceTimeBy(120_000)
         assertEquals(2, connectedAt.size)
         verify { socket.cancel() }
+    }
+
+    @Test
+    fun `a wake-up opens a new socket, unless the old one just brought something`() = runTest {
+        val connection = connection()
+        connection.start()
+        runCurrent()
+        listener.onConnected()
+        val first = launch { connection.wake() }
+        runCurrent()
+        listener.onEvent(mockk(relaxed = true))
+        advanceTimeBy(2_000)
+        assertTrue(first.isCompleted)
+        assertEquals(1, connectedAt.size)
+
+        launch { connection.wake() }
+        advanceTimeBy(2_000)
+        assertEquals(2, connectedAt.size)
     }
 }

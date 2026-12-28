@@ -1,16 +1,17 @@
 package com.socialreset.app.network
 
 import com.socialreset.app.core.logging.Log
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.random.Random
 
 /** Keeps one relay socket open: reconnects with growing pauses and pings so the relay does not hang up. */
 class RelayConnection(
@@ -29,6 +30,9 @@ class RelayConnection(
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
     private var job: Job? = null
+
+    @Volatile
+    private var eventsSeen = 0
     private val retryNow = Channel<Unit>(Channel.CONFLATED)
 
     /** Idempotent. When already running but waiting to retry, tries again at once. */
@@ -45,6 +49,15 @@ class RelayConnection(
     fun stop() {
         job?.cancel()
         job = null
+    }
+
+    /** Google woke the phone because something waits. A socket from before the phone slept looks alive and is not. */
+    suspend fun wake() {
+        val before = eventsSeen
+        delay(WAKE_GRACE_MILLIS)
+        if (eventsSeen != before) return
+        stop()
+        start()
     }
 
     private sealed interface Signal {
@@ -99,6 +112,7 @@ class RelayConnection(
                     }
                     is Signal.Event -> {
                         useful = true
+                        eventsSeen++
                         onEvent(signal.event)
                     }
                     Signal.Closed -> return useful
@@ -108,5 +122,9 @@ class RelayConnection(
             _connected.value = false
             socket.cancel()
         }
+    }
+
+    private companion object {
+        const val WAKE_GRACE_MILLIS = 1_500L
     }
 }

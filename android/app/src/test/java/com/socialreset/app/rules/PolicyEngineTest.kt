@@ -76,7 +76,7 @@ class PolicyEngineTest {
 
     @Test
     fun `allows with the seconds left in the limit`() =
-        assertEquals(Decision.Allow(100), decide(limit, used = mapOf(CHAT.packageName to 1700)))
+        assertEquals(Decision.Allow(100, LimitEnding(limit, CHAT, 100)), decide(limit, used = mapOf(CHAT.packageName to 1700)))
 
     @Test
     fun `the nearest boundary wins`() {
@@ -91,7 +91,8 @@ class PolicyEngineTest {
         val used = mapOf(CHAT.packageName to 600L, VIDEO.packageName to 1200L)
         val both = limit.copy(apps = listOf(CHAT, VIDEO))
         assertEquals(BlockCause.LimitReached(both.copy(shared = true), 1800), cause(decide(both.copy(shared = true), used = used)))
-        assertEquals(Decision.Allow(1200), decide(both, used = used))
+        // Looked at again when five minutes are left, to say so.
+        assertEquals(Decision.Allow(900), decide(both, used = used))
     }
 
     @Test
@@ -144,5 +145,27 @@ class PolicyEngineTest {
         assertThrows(IllegalArgumentException::class.java) { work.copy(endMinuteOfDay = work.startMinuteOfDay) }
         assertThrows(IllegalArgumentException::class.java) { limit.copy(minutesPerDay = 1441) }
         assertThrows(IllegalArgumentException::class.java) { limit.copy(days = setOf(0)) }
+    }
+
+    @Test
+    fun `a limit says that it ends five minutes before, a short one a minute before`() {
+        fun ending(rule: DailyLimit, used: Long, vararg more: Rule) =
+            (decide(rule, *more, used = mapOf(CHAT.packageName to used)) as Decision.Allow).ending?.secondsLeft
+        assertEquals(null, ending(limit, 1499))
+        assertEquals(300L, ending(limit, 1500))
+        val short = limit.copy(minutesPerDay = 10)
+        assertEquals(null, ending(short, 539))
+        assertEquals(60L, ending(short, 540))
+        assertEquals(null, ending(limit.copy(minutesPerDay = 4), 239))
+        // The schedule closes the app first, so the limit never gets to.
+        assertEquals(null, ending(limit, 1600, work.copy(startMinuteOfDay = 12 * 60 + 1)))
+        // Of two limits, the one that ends first.
+        assertEquals(60L, ending(limit, 1500, limit.copy(id = "other", minutesPerDay = 26)))
+    }
+
+    @Test
+    fun `no warning when midnight brings new minutes first`() {
+        val late = epoch("2026-09-07T23:58:00")
+        assertEquals(Decision.Allow(120), decide(limit, now = late, used = mapOf(CHAT.packageName to 1600)))
     }
 }

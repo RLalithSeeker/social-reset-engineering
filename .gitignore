@@ -53,3 +53,9 @@ verify.ps1
 # Rendered pictures
 design/keeper/out/
 __pycache__/
+
+.kotlin/
+
+# Firebase: the first is public in every app but ours comes from local.properties, the second is a secret
+google-services.json
+*firebase-adminsdk*.json

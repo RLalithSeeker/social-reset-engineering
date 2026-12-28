@@ -1,15 +1,15 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlmodel import Session, select
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlmodel import Session, delete, or_, select
 
 from app.config import get_settings
 from app.db import get_session
 from app.logging import redact_device
-from app.models import Device
-from app.schemas import DeviceRegisterRequest, DeviceRegisterResponse
-from app.security import create_device_token, enforce_rate_limit, owns_key
+from app.models import Device, PairingSession, ProgressShare, PushToken, RelayedEvent, ResetSession, _now
+from app.schemas import DeviceRegisterRequest, DeviceRegisterResponse, PushTokenRequest
+from app.security import create_device_token, enforce_rate_limit, owns_key, require_device
 
 logger = logging.getLogger("socialreset")
 router = APIRouter(prefix="/v1/devices", tags=["devices"])
@@ -40,6 +40,7 @@ def register_device(
     if existing is None:
         address = request.client.host if request.client else None
         enforce_rate_limit(address, "new-device", settings.new_devices_per_ip_per_hour, 3600)
+        enforce_rate_limit("everybody", "new-device-total", settings.new_devices_per_hour, 3600)
         device = Device(
             device_id=device_id,
             protocol_version=payload.protocolVersion,
@@ -65,3 +66,39 @@ def register_device(
         accessToken=token,
         expiresAt=datetime.fromtimestamp(expires_at, tz=timezone.utc),
     )
+
+
+@router.put("/me/push-token", status_code=204)
+def put_push_token(
+    body: PushTokenRequest,
+    device: Device = Depends(require_device),
+    session: Session = Depends(get_session),
+) -> Response:
+    enforce_rate_limit(device.device_id, "push_token", 10, 60)
+    # A phone that was reset keeps its token but has a new id: only the latest owner may be woken by it.
+    session.exec(delete(PushToken).where(PushToken.token == body.token, PushToken.device_id != device.device_id))
+    session.merge(PushToken(device_id=device.device_id, token=body.token, updated_at=_now()))
+    session.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/me", status_code=204)
+def delete_device(
+    device: Device = Depends(require_device),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Forgets a phone: everything it sent, received or agreed on, and the phone itself."""
+    me = device.device_id
+    owned = (
+        (ProgressShare, ProgressShare.sender_device_id, ProgressShare.recipient_device_id),
+        (RelayedEvent, RelayedEvent.sender_device_id, RelayedEvent.recipient_device_id),
+        (ResetSession, ResetSession.requester_device_id, ResetSession.peer_device_id),
+        (PairingSession, PairingSession.creator_device_id, PairingSession.peer_device_id),
+    )
+    for table, first, second in owned:
+        session.exec(delete(table).where(or_(first == me, second == me)))
+    session.exec(delete(PushToken).where(PushToken.device_id == me))
+    session.exec(delete(Device).where(Device.device_id == me))
+    session.commit()
+    logger.info("device_deleted device=%s", redact_device(me))
+    return Response(status_code=204)

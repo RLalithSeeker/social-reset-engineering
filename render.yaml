@@ -1,0 +1,20 @@
+# The relay on Render's free plan, with a free Postgres at Neon. How to: docs/GOING_PUBLIC.md, step 3.
+services:
+  - type: web
+    name: social-reset-relay
+    runtime: docker
+    rootDir: backend
+    plan: free
+    region: singapore
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SR_SERVER_SECRET
+        generateValue: true
+      - key: SR_DATABASE_URL
+        sync: false
+      - key: SR_FCM_SERVICE_ACCOUNT
+        sync: false
+      # Every cleaning wakes the database, and its free hours are counted.
+      - key: SR_CLEANUP_INTERVAL_SECONDS
+        value: "21600"

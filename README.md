@@ -37,7 +37,7 @@ an AI service. It will only label and phrase; the same table decides.
 
 ## Build and run
 
-Needs JDK 17 or newer, the Android SDK (API 35), and Python 3.11 or newer.
+Needs JDK 17 or newer, the Android SDK (API 36), and Python 3.11 or newer.
 
 ```powershell
 # App: tests and a debug APK

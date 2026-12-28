@@ -2,6 +2,8 @@ package com.socialreset.journeys
 
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import com.socialreset.journeys.Phone.count
 import com.socialreset.journeys.Phone.device
 import com.socialreset.journeys.Phone.find
@@ -215,7 +217,7 @@ class EdgeCases {
         assertTrue("Asked to compare words without a server", find(word("b_pair_check_title"), .5) == null)
     }
 
-    /** 13:30 to 7:00, so only between those times; it also crosses midnight. */
+    /** 1:30 PM to 7:00 AM, so only between those times; it also crosses midnight. */
     @Test
     fun e10_aScheduleThatIsOnNow() {
         // Left over when an earlier run was cut short.
@@ -223,14 +225,15 @@ class EdgeCases {
         if (find(nameOf(THREE), 2.0) != null) delete(nameOf(THREE), "b_schedule_delete")
         newRule("b_schedule", THREE)
         tap(word("b_schedule_starts"))
-        tap("13 hours")
+        tap("PM")
+        tap("1 o'clock")
         SystemClock.sleep(500)
         tap(word("b_schedule_set_time"))
         picture("e10_editor")
         tap(word("b_schedule_save"))
         see(word("b_limits_add"))
         assertCloses(THREE)
-        see(word("a_schedule_on", nameOf(THREE), "07:00"))
+        see(word("a_schedule_on", nameOf(THREE), "7:00\u00A0AM"))
         delete(nameOf(THREE), "b_schedule_delete")
     }
 
@@ -251,6 +254,7 @@ class EdgeCases {
         assumeTrue("Used up already today, so nothing to see run out", front() == THREE)
         assertTrue("The limit passed and nothing happened", waitFront(APP, 330))
         see(word("a_used_up_today", nameOf(THREE)))
+        assertTrue("Nobody said that it ends", "${nameOf(THREE)} closes in a minute" in shell("dumpsys notification --noredact"))
         android.util.Log.i("Journeys", "Closed after ${(SystemClock.elapsedRealtime() - start) / 1000} s in the app")
     }
 
@@ -275,6 +279,44 @@ class EdgeCases {
         repeat(6) { if (find(word("b_answers_soon"), 1.0) == null) device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 20) }
         see(word("b_answers_soon"))
         picture("e12_answers")
+    }
+
+    /** Saved with Android's own file page, and used again after the limit is gone. */
+    @Test
+    fun e13_helpReportAndBackup() {
+        newRule("b_limit", THREE)
+        tap(word("b_limit_set", word("b_min", 30)))
+        see(word("b_limits_add"))
+        help()
+        picture("e13_help")
+        tap(word("b_report"))
+        see(word("b_report_send"))
+        assertEquals("The report names a limited app", null, find(nameOf(THREE), .5))
+        picture("e13_report")
+        device.pressBack()
+        tap(word("b_backup_save"))
+        tap("SAVE")
+        see(word("b_backup_saved"))
+        tap(word("b_privacy"))
+        see(word("b_privacy_stays"))
+        picture("e13_privacy")
+        delete(nameOf(THREE), "b_limit_delete")
+        help()
+        tap(word("b_backup_restore"))
+        val file = device.wait(Until.findObject(By.textStartsWith("social-reset-")), 10_000)
+        file.click()
+        see(word("b_backup_restored", 1))
+        tap(word("b_delete_all"))
+        see(word("b_delete_yes"))
+        picture("e13_delete")
+        tap(word("b_keep_it"))
+        delete(nameOf(THREE), "b_limit_delete")
+    }
+
+    private fun help() {
+        tab("a_keeper")
+        tap(word("b_help"))
+        see(word("b_report"))
     }
 
     /** Not one of the numbered cases: the first day of a run over several days. */

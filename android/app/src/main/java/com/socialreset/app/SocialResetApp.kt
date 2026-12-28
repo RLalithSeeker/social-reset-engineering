@@ -2,6 +2,7 @@ package com.socialreset.app
 
 import android.app.Application
 import android.os.Build
+import com.socialreset.app.core.logging.CrashLog
 import com.socialreset.app.core.logging.Log
 import com.socialreset.app.core.result.Outcome
 import com.socialreset.app.core.time.SystemTimeSource
@@ -23,11 +24,13 @@ import com.socialreset.app.keeper.LocalKeeper
 import com.socialreset.app.keeper.RemoteKeeper
 import com.socialreset.app.keeper.TalkController
 import com.socialreset.app.network.ApiClient
+import com.socialreset.app.network.Push
 import com.socialreset.app.network.RelayAuth
 import com.socialreset.app.network.RelayConnection
 import com.socialreset.app.network.WebSocketClient
 import com.socialreset.app.notifications.AlertAlarm
 import com.socialreset.app.notifications.AppNotifier
+import com.socialreset.app.notifications.LimitWarnings
 import com.socialreset.app.notifications.SessionAlerts
 import com.socialreset.app.pairing.PairingCoordinator
 import com.socialreset.app.passes.PassManager
@@ -40,6 +43,8 @@ import com.socialreset.app.social.ResetCoordinator
 import com.socialreset.app.usage.AndroidUsageEventSource
 import com.socialreset.app.usage.UsageRepository
 import com.socialreset.app.usage.UsageRepositoryImpl
+import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +55,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import java.time.LocalDate
 
 class SocialResetApp : Application() {
     lateinit var container: AppContainer
@@ -58,6 +62,8 @@ class SocialResetApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
+        Push.prepare(this)
         container = AppContainer(this)
         AccessibilityEnforcementService.container.value = container
         container.start()
@@ -69,7 +75,10 @@ class AppContainer(app: Application) {
     /** Lives as long as the process. A failure in one job is logged and stops only that job. */
     val appScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Main.immediate +
-            CoroutineExceptionHandler { _, error -> Log.e("Background work failed", error) }
+            CoroutineExceptionHandler { _, error ->
+                Log.e("Background work failed", error)
+                CrashLog.keep("Background failure", error)
+            }
     )
     val timeSource = SystemTimeSource(app)
     val database = AppDatabase.build(app)
@@ -188,6 +197,8 @@ class AppContainer(app: Application) {
     private val sessionAlerts =
         SessionAlerts(focusManager, passManager, database.keeperDao(), timeSource, notifier, alarm::wakeIn)
 
+    val limitWarnings = LimitWarnings(database.keeperDao(), timeSource, warn = notifier::limitEnding)
+
     private var aliveOn: LocalDate? = null
 
     /** Restores what was running before the process went away. */
@@ -210,7 +221,14 @@ class AppContainer(app: Application) {
         }
         appScope.launch {
             peerRepository.observeAll().map { peers -> peers.any { it.isActive } }.distinctUntilChanged()
-                .collectLatest { if (it && BuildConfig.FRIENDS) relayConnection.start() else relayConnection.stop() }
+                .collectLatest {
+                    if (it && BuildConfig.FRIENDS) {
+                        relayConnection.start()
+                        Push.address(::pushAddressChanged)
+                    } else {
+                        relayConnection.stop()
+                    }
+                }
         }
     }
 
@@ -218,6 +236,32 @@ class AppContainer(app: Application) {
     suspend fun revokePeer(peerDeviceId: String) {
         resetCoordinator.revokePeer(peerDeviceId)
         progressSharing.forgetPeer(peerDeviceId)
+    }
+
+    /** Only for somebody who is known to the relay anyway: registering is part of asking for a token. */
+    internal fun pushAddressChanged(address: String) {
+        if (!pairingCoordinator.isRegistered) return
+        appScope.launch {
+            try {
+                relayAuth.call { apiClient.putPushToken(it, address) }
+            } catch (e: IOException) {
+                Log.w("Push address not sent; the next start tries again", e)
+            } catch (e: ApiClient.ApiException) {
+                Log.w("Push address refused", e)
+            }
+        }
+    }
+
+    /** Throws when the relay cannot be reached. Does nothing for somebody it never heard of. */
+    internal suspend fun forgetOnRelay() {
+        if (!BuildConfig.FRIENDS || !pairingCoordinator.isRegistered) return
+        relayConnection.stop()
+        try {
+            relayAuth.call { apiClient.deleteDevice(it) }
+        } catch (e: Exception) {
+            relayConnection.start()
+            throw e
+        }
     }
 
     internal suspend fun checkAlerts() = alarm.wakeIn(sessionAlerts.check())

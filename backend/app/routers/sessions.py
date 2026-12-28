@@ -1,7 +1,7 @@
 import json
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlmodel import Session
 
 from app.config import get_settings
@@ -14,6 +14,7 @@ from app.schemas import (
     ResetSessionResponse,
 )
 from app.security import enforce_rate_limit, require_device
+from app.services import push_service
 from app.services.relay_service import (
     create_reset_session,
     get_reset_session,
@@ -69,6 +70,7 @@ def create_session(
 async def relay_event_endpoint(
     session_id: str,
     request: Request,
+    background: BackgroundTasks,
     session: Session = Depends(get_session),
 ) -> RelayEventResponse:
     device = require_device(request)
@@ -115,6 +117,8 @@ async def relay_event_endpoint(
     delivered = 0
     if relayed.delivered_at is None:
         delivered = await ws_fanout.publish(relayed.recipient_device_id, (relayed.id, relayed.raw_payload))
+        # Also with a socket open: a sleeping phone leaves one behind that still accepts everything.
+        background.add_task(push_service.wake, request.app.state.provider_client, relayed.recipient_device_id)
     logger.info(
         "relay fanned_out=%d recipient=%s", delivered, redact_device(relayed.recipient_device_id)
     )

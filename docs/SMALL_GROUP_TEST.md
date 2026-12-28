@@ -32,8 +32,8 @@ Start with the pre-release. Move to Google Play when the group stops finding big
 ## Publish a build
 
 ```powershell
-gh release create v2.1.0-test1 android\app\build\outputs\apk\release\app-release.apk `
-  --prerelease --title "Test build 1" --notes "What is new, and what to try this time."
+gh release create v2.2.0-test2 android\app\build\outputs\apk\release\app-release.apk `
+  --prerelease --title "Test build 2" --notes "What is new, and what to try this time."
 ```
 
 Send the group the release link and [TESTERS.md](TESTERS.md). This repository is public, so anyone can
@@ -57,8 +57,8 @@ Different phones matter more than many people. Try to have:
 | 4 | Fix what stopped people, send build 2 | Update over the old build. Are the limits still there? |
 | 7 | Talk with each person for 10 minutes | Answer the questions in TESTERS.md |
 
-The app sends nothing home, so there are no automatic crash reports. Reports come from people: one chat group,
-with phone model, version, what happened and a screenshot. Put each real problem into a GitHub issue,
+The app sends nothing home, so there are no automatic crash reports. Reports come from people: **Keeper, Help and your data, Report a problem**
+writes down phone, version, accesses and the last error, and they send it to one chat group with a screenshot. Put each real problem into a GitHub issue,
 without names.
 
 ## When to stop, and when to go on

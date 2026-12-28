@@ -32,8 +32,10 @@ class PermissionsViewModelTest {
         status = status.copy(accessibilityEnabled = true)
         viewModel.refresh()
         assertNull(viewModel.state.value.heldBack)
-        viewModel.openedSettings(Permission.NOTIFICATIONS)
-        viewModel.refresh()
-        assertNull(viewModel.state.value.heldBack)
+        for (optional in listOf(Permission.NOTIFICATIONS, Permission.BATTERY)) {
+            viewModel.openedSettings(optional)
+            viewModel.refresh()
+            assertNull(viewModel.state.value.heldBack)
+        }
     }
 }

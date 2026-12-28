@@ -68,7 +68,7 @@ fun Resources.scheduleStatusText(status: ScheduleStatus, zone: ZoneId = ZoneId.s
     is ScheduleStatus.Next -> getString(R.string.b_schedule_next, weekdayName(status.weekday))
 }
 
-/** "Closed for 8h 30m. Ends the next day at 07:00." The two times must differ. */
+/** "Closed for 8h 30m. Ends the next day at 7:00 AM." The two times must differ. */
 fun Resources.windowSummary(startMinute: Int, endMinute: Int): String {
     val length = Math.floorMod(endMinute - startMinute, MINUTES_PER_DAY)
     return getString(

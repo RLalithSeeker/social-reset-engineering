@@ -8,6 +8,7 @@ Thank you for testing. It closes apps you open too often. Nothing about your scr
 2. If Play Protect offers to send the app for a scan, choose **Don't send**, then install.
 3. Open Social Reset, pick one app you open too often, and choose the minutes.
 4. Switch on **Usage access** and **Accessibility**. If Android refuses Accessibility: open App info, tap the three dots, choose **Allow restricted settings**, go back and try again.
+5. Allow **Run in the background** on the same page. On Xiaomi, Oppo, Vivo, Samsung and similar phones, also do the extra step it shows. Without it the phone may stop your limits.
 
 ## What to try
 
@@ -27,6 +28,7 @@ Thank you for testing. It closes apps you open too often. Nothing about your scr
 5. Did you turn it off or want to? Why?
 6. Would you keep it? What would have to change?
 
+For a crash or anything strange: **Keeper, Help and your data, Report a problem**. You read the report before you send it.
 A screenshot helps more than a long description.
 
 To remove it: uninstall it like any other app.

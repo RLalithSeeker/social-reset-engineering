@@ -6,14 +6,14 @@ plugins {
 /** Drives the installed app from outside, like a person: the app and its accessibility service run untouched. */
 android {
     namespace = "com.socialreset.journeys"
-    compileSdk = 35
+    compileSdk = 36
     targetProjectPath = ":app"
     // In its own process. Otherwise Android stops the app for the test and switches its service off.
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
     defaultConfig {
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {

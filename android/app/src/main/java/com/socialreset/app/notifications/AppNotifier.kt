@@ -19,6 +19,7 @@ import com.socialreset.app.focus.FocusPhase
 import com.socialreset.app.focus.FocusSession
 import com.socialreset.app.focus.FocusTick
 import com.socialreset.app.passes.Pass
+import com.socialreset.app.rules.LimitEnding
 import com.socialreset.app.social.ResetCoordinator
 import com.socialreset.app.social.ResetSession
 import com.socialreset.app.social.TrustedPeer
@@ -62,6 +63,15 @@ class AppNotifier(private val context: Context) : SessionAlerts.Sink, ResetCoord
         pass.packageName?.let { "${label(it)} closes in a minute" } ?: "Your emergency pass ends in a minute",
         "Finish up what you are doing.",
     )
+
+    fun limitEnding(ending: LimitEnding) {
+        val minutes = ((ending.secondsLeft + 59) / 60).toInt()
+        show(
+            ID_LIMIT, CHANNEL_SESSIONS, DESTINATION_TODAY,
+            "${ending.app.label} closes in ${if (minutes == 1) "a minute" else "$minutes minutes"}",
+            "Then your ${ending.rule.minutesPerDay} minutes for today are used.",
+        )
+    }
 
     override fun onIncomingRequest(session: ResetSession, from: TrustedPeer) = show(
         session.sessionId.hashCode(), CHANNEL_PEOPLE, DESTINATION_PEOPLE,
@@ -130,5 +140,6 @@ class AppNotifier(private val context: Context) : SessionAlerts.Sink, ResetCoord
         private const val ID_PROTECTION = 1001
         private const val ID_FOCUS = 1002
         private const val ID_PASS = 1003
+        private const val ID_LIMIT = 1004
     }
 }

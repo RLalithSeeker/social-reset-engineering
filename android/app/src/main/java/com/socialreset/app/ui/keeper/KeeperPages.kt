@@ -37,6 +37,7 @@ import com.socialreset.app.R
 import com.socialreset.app.keeper.KeeperProfile
 import com.socialreset.app.keeper.MemoryNote
 import com.socialreset.app.keeper.Personality
+import com.socialreset.app.platform.EmergencyNumber
 import com.socialreset.app.ui.block.rememberTyping
 import com.socialreset.app.ui.crew.Keeper
 import com.socialreset.app.ui.crew.KeeperLook
@@ -232,9 +233,6 @@ private fun Context.dial(number: String?) {
     }
 }
 
-/** Works on every GSM phone, also without a SIM card, and leads to the local emergency service. */
-private const val EMERGENCY_NUMBER = "112"
-
 @Composable
 fun TalkScreen(
     state: TalkUiState,
@@ -317,7 +315,8 @@ private fun ColumnScope.TalkMessages(state: TalkUiState, onCall: (String?) -> Un
         state.messages.forEach { if (it.fromUser) UserBubble(it.text) else KeeperBubble(it.text) }
         if (state.thinking) ThinkingBubble(state.profile.personality, state.profile.name)
         if (state.offerHelp) {
-            EmergencyButton(stringResource(R.string.b_talk_call_emergency), { onCall(EMERGENCY_NUMBER) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_phone)
+            val context = LocalContext.current
+            EmergencyButton(stringResource(R.string.b_talk_call_emergency), { onCall(EmergencyNumber.here(context)) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_phone)
             PersonButton(stringResource(R.string.b_talk_call_someone), { onCall(null) }, Modifier.fillMaxWidth())
         } else if (state.askCloud && !state.thinking) {
             CloudCard(state.profile.name, onCloud)

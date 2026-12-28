@@ -284,6 +284,17 @@ class ApiClient(
         retryPolicy.run { executeJson(request("/v1/progress", bearerToken).delete().build()) }
     }
 
+    /** Where Google can wake this phone when a request is waiting. */
+    suspend fun putPushToken(bearerToken: String, token: String) {
+        val body = CanonicalJson.encode(mapOf("token" to token))
+        retryPolicy.run { executeJson(request("/v1/devices/me/push-token", bearerToken).put(body.toRequestBody(JSON)).build()) }
+    }
+
+    /** Everything the relay knows about this phone. */
+    suspend fun deleteDevice(bearerToken: String) {
+        retryPolicy.run { executeJson(request("/v1/devices/me", bearerToken).delete().build()) }
+    }
+
     private suspend fun postJson(path: String, bearerToken: String?, body: Map<String, Any?>): JsonObject =
         postRawJson(path, bearerToken, CanonicalJson.encode(body))
 

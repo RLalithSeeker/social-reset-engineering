@@ -20,7 +20,7 @@ data class PermissionsUiState(
     val missingRequired: List<Permission> get() = rows.filter { !it.granted && it.permission in REQUIRED }.map { it.permission }
     val allGranted: Boolean get() = rows.isNotEmpty() && rows.all { it.granted }
 
-    private companion object {
+    internal companion object {
         val REQUIRED = setOf(Permission.USAGE_ACCESS, Permission.ACCESSIBILITY)
     }
 }
@@ -41,11 +41,12 @@ class PermissionsViewModel(private val status: () -> Status, private val saved: 
             // The switch, not the running service: Android connects it a moment later.
             PermissionRow(Permission.ACCESSIBILITY, now.accessibilityEnabled),
             PermissionRow(Permission.NOTIFICATIONS, now.notificationsAllowed),
+            PermissionRow(Permission.BATTERY, now.batteryUnrestricted),
         )
         val tried = saved.get<String>(TRIED)?.let(Permission::valueOf)
         val stillOff = rows.any { it.permission == tried && !it.granted }
-        // Notifications are never restricted this way.
-        _state.update { it.copy(rows = rows, heldBack = tried.takeIf { stillOff && tried != Permission.NOTIFICATIONS }) }
+        // Only these two are ever restricted this way.
+        _state.update { it.copy(rows = rows, heldBack = tried.takeIf { stillOff && tried in PermissionsUiState.REQUIRED }) }
     }
 
     fun openedSettings(permission: Permission) {

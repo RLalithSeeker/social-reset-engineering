@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # For all devices together, so nobody can run up the provider bill with fresh identities.
     keeper_daily_limit: int = 1000
     new_devices_per_ip_per_hour: int = 30
+    # The address can be made up behind some proxies, so there is a cap for everybody together too.
+    new_devices_per_hour: int = 300
+    # The JSON key of a Firebase service account. Empty: no push, phones hear of requests when they connect.
+    fcm_service_account: SecretStr = SecretStr("")
 
 
 @lru_cache

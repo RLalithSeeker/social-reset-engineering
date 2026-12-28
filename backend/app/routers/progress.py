@@ -3,7 +3,7 @@ import logging
 from datetime import timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlmodel import Session, delete, select
 
 from app.db import get_session
@@ -37,6 +37,7 @@ def put_progress(
         "signature": body.signature,
         "updated_at": _now(),
     }
+    insert = postgresql.insert if session.get_bind().dialect.name == "postgresql" else sqlite.insert
     session.exec(
         insert(ProgressShare)
         .values(sender_device_id=device.device_id, recipient_device_id=recipient_device_id, **values)

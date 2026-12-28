@@ -114,6 +114,11 @@ def create_app() -> FastAPI:
 
     app.add_exception_handler(RequestValidationError, validation_error)
 
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict:
+        """For the host and the uptime check. Does not touch the database, which may sleep."""
+        return {"ok": True}
+
     app.include_router(devices.router)
     app.include_router(pairing.router)
     app.include_router(sessions.router)

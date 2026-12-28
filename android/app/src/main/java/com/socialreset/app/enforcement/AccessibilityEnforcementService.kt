@@ -70,7 +70,7 @@ class AccessibilityEnforcementService : AccessibilityService() {
             scope = scope,
             ownPackage = packageName,
             ignored = { it in container.packageCatalog.overlays() },
-            evaluate = { container.enforcementController.evaluate(it) },
+            evaluate = { app -> container.enforcementController.evaluate(app).also { container.limitWarnings.check(it) } },
             onScreen = { container.usageRepository.onScreen() },
             block = { decision ->
                 container.appScope.launch { container.enforcementController.recordBlocked(decision.app.packageName) }

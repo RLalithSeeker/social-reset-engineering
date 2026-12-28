@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,19 +8,23 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-/** Where release builds look for the relay: `-PrelayHost=relay.example.org`. Without it, everything about friends is left out. */
-val relayHost = providers.gradleProperty("relayHost").orNull
+/** From `-Pname=value`, or from local.properties, which git ignores. */
+val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+fun setting(name: String): String? = providers.gradleProperty(name).orNull ?: local.getProperty(name)?.takeIf { it.isNotBlank() }
+
+/** Where release builds look for the relay: `relayHost=relay.example.org`. Without it, everything about friends is left out. */
+val relayHost = setting("relayHost")
 
 android {
     namespace = "com.socialreset.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.socialreset.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 3
-        versionName = "2.1.0-test1"
+        targetSdk = 36
+        versionCode = 4
+        versionName = "2.2.0-test2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -26,6 +32,10 @@ android {
         buildConfigField("String", "RELAY_BASE_URL", "\"http://localhost:8099\"")
         buildConfigField("String", "RELAY_WS_URL", "\"ws://localhost:8099\"")
         buildConfigField("boolean", "FRIENDS", "true")
+        // The Firebase project that may wake phones. These are in every copy of an app that uses one; they are no secret.
+        for ((field, name) in listOf(
+            "FCM_PROJECT_ID" to "fcmProjectId", "FCM_APP_ID" to "fcmAppId", "FCM_API_KEY" to "fcmApiKey", "FCM_SENDER_ID" to "fcmSenderId",
+        )) buildConfigField("String", field, "\"${setting(name).orEmpty()}\"")
     }
 
     signingConfigs {
@@ -106,6 +116,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.tink.android)
     implementation(libs.zxing.core)
+    implementation(libs.firebase.messaging)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.view)
 

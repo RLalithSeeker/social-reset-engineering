@@ -56,6 +56,8 @@ import com.socialreset.app.rules.AppRef
 import com.socialreset.app.ui.emergency.EmergencyRoute
 import com.socialreset.app.ui.focus.FocusRoute
 import com.socialreset.app.ui.guide.GuideScreen
+import com.socialreset.app.ui.help.HelpRoute
+import com.socialreset.app.ui.help.PrivacyScreen
 import com.socialreset.app.ui.insights.InsightsDayRoute
 import com.socialreset.app.ui.insights.InsightsRoute
 import com.socialreset.app.ui.insights.RecapRoute
@@ -106,6 +108,8 @@ internal object Routes {
     const val NEW = "new"
     const val GUIDE = "guide"
     const val INSIGHTS = "insights"
+    const val HELP = "help"
+    const val PRIVACY = "privacy"
     const val INSTRUCTIONS = "instructions"
     const val MEMORY = "memory"
     const val TALK = "talk"
@@ -256,7 +260,7 @@ fun AppShell(
                             onTalk = { go(Routes.TALK) },
                             onInstructions = { go(Routes.INSTRUCTIONS) },
                             onMemory = { go(Routes.MEMORY) },
-                            onGuide = { go(Routes.GUIDE) },
+                            onHelp = { go(Routes.HELP) },
                         )
                     }
 
@@ -288,6 +292,8 @@ fun AppShell(
                         LaunchedEffect(Unit) { prefs.seeGuide() }
                         GuideScreen(back)
                     }
+                    screen(Routes.HELP) { _, go, back -> HelpRoute({ go(Routes.GUIDE) }, { go(Routes.PRIVACY) }, back) }
+                    screen(Routes.PRIVACY) { _, _, back -> PrivacyScreen(back) }
                     screen(Routes.APPS) { _, _, back ->
                         val caller = remember { nav.previousBackStackEntry }
                         AppPickerRoute(

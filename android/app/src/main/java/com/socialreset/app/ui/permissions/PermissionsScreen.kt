@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,7 @@ import com.socialreset.app.R
 import com.socialreset.app.SocialResetApp
 import com.socialreset.app.enforcement.AccessibilityEnforcementService
 import com.socialreset.app.platform.PermissionChecker.Permission
+import com.socialreset.app.platform.PhoneMaker
 import com.socialreset.app.ui.crew.Keeper
 import com.socialreset.app.ui.crew.KeeperLook
 import com.socialreset.app.ui.crew.Mood
@@ -217,13 +219,32 @@ internal fun PermissionRows(state: PermissionsUiState, onAllow: (Permission) -> 
             onAction = onAppInfo,
         )
     }
+    MakerStep(onAppInfo)
+}
+
+/** The switch only this maker's phones have. Nobody can tell whether it is on, so it is always offered. */
+@Composable
+private fun MakerStep(onAppInfo: () -> Unit) {
+    val text = when (remember { PhoneMaker.of() } ?: return) {
+        PhoneMaker.XIAOMI -> R.string.b_maker_xiaomi
+        PhoneMaker.OPPO -> R.string.b_maker_oppo
+        PhoneMaker.VIVO -> R.string.b_maker_vivo
+        PhoneMaker.SAMSUNG -> R.string.b_maker_samsung
+        PhoneMaker.HUAWEI -> R.string.b_maker_huawei
+    }
+    Spacer(Modifier.height(10.dp))
+    PlainCard(Modifier, Dye.raised) {
+        Text(stringResource(R.string.b_maker_title), style = SrType.title, color = Dye.ink)
+        Small(stringResource(text))
+        OutlineButton(stringResource(R.string.b_permission_app_info), onAppInfo, Modifier.padding(top = 12.dp))
+    }
 }
 
 private fun Permission.title(): Int = when (this) {
     Permission.USAGE_ACCESS -> R.string.b_permission_usage
     Permission.ACCESSIBILITY -> R.string.b_permission_accessibility
     Permission.NOTIFICATIONS -> R.string.b_permission_notifications
-    Permission.BATTERY -> error("not on this screen")
+    Permission.BATTERY -> R.string.b_permission_battery
 }
 
 @Composable
@@ -231,7 +252,8 @@ private fun PermissionRowView(row: PermissionRow, onAllow: () -> Unit) {
     val (icon, text) = when (row.permission) {
         Permission.USAGE_ACCESS -> R.drawable.ic_usage to R.string.b_permission_usage_text
         Permission.ACCESSIBILITY -> R.drawable.ic_accessibility to R.string.b_permission_accessibility_text
-        else -> R.drawable.ic_notifications to R.string.b_permission_notifications_text
+        Permission.NOTIFICATIONS -> R.drawable.ic_notifications to R.string.b_permission_notifications_text
+        Permission.BATTERY -> R.drawable.ic_battery to R.string.b_permission_battery_text
     }
     val title = stringResource(row.permission.title())
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp)) {

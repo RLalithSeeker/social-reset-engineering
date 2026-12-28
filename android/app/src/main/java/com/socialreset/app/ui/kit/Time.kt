@@ -16,7 +16,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-fun minuteOfDayText(minute: Int): String = String.format(Locale.ROOT, "%02d:%02d", minute / 60 % 24, minute % 60)
+/** Twelve hours: "1:05 PM". The space does not break, so the two stay on one line. */
+fun minuteOfDayText(minute: Int): String {
+    val hour = minute / 60 % 24
+    return String.format(Locale.ROOT, "%d:%02d\u00A0%s", (hour + 11) % 12 + 1, minute % 60, if (hour < 12) "AM" else "PM")
+}
 
 fun clockTime(epochSeconds: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     Instant.ofEpochSecond(epochSeconds).atZone(zone).let { minuteOfDayText(it.hour * 60 + it.minute) }

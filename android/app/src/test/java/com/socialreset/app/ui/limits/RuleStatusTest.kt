@@ -56,8 +56,8 @@ class RuleStatusTest {
 
     @Test
     fun `a schedule over midnight says when it ends`() {
-        assertEquals("Closed for 8h 30m. Ends the next day at 07:00.", resources.windowSummary(22 * 60 + 30, 7 * 60))
-        assertEquals("Closed for 45 min. Ends the same day at 09:45.", resources.windowSummary(9 * 60, 9 * 60 + 45))
+        assertEquals("Closed for 8h 30m. Ends the next day at 7:00\u00A0AM.", resources.windowSummary(22 * 60 + 30, 7 * 60))
+        assertEquals("Closed for 45 min. Ends the same day at 9:45\u00A0AM.", resources.windowSummary(9 * 60, 9 * 60 + 45))
     }
 
     @Test
@@ -66,7 +66,7 @@ class RuleStatusTest {
         val night = Schedule("Night", listOf(CHAT), 22 * 60 + 30, 7 * 60, days = setOf(1))
         fun text(at: String) = resources.scheduleStatusText(scheduleStatus(night, emptyList(), epoch(at), true) { UTC }, UTC)
         assertEquals("Starts in 4h 12m", text("2026-09-07T18:18:00"))
-        assertEquals("On now, ends 07:00", text("2026-09-08T02:00:00"))
+        assertEquals("On now, ends 7:00\u00A0AM", text("2026-09-08T02:00:00"))
         assertEquals("Next on Monday", text("2026-09-08T07:00:00"))
     }
 

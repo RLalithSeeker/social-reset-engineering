@@ -17,16 +17,20 @@ ADDED_COLUMNS = (
 def get_engine():
     global engine
     if engine is None:
-        engine = create_engine(
-            get_settings().database_url, connect_args={"check_same_thread": False}
-        )
+        init_engine()
     return engine
 
 
 def init_engine() -> None:
     global engine
-    settings = get_settings()
-    engine = create_engine(settings.database_url, connect_args={"check_same_thread": False})
+    url = get_settings().database_url
+    if url.startswith("sqlite"):
+        engine = create_engine(url, connect_args={"check_same_thread": False})
+        return
+    # Hosts hand out postgres:// or postgresql://; the driver has to be named.
+    url = "postgresql+psycopg://" + url.split("://", 1)[1]
+    # A free database falls asleep and drops its connections, so each one is tried before use.
+    engine = create_engine(url, pool_pre_ping=True, pool_recycle=240, pool_size=3, max_overflow=5)
 
 
 def create_all() -> None:

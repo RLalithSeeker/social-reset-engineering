@@ -24,7 +24,7 @@ from sqlmodel import Session
 
 from app.db import create_all, get_engine
 from app.main import app
-from app.models import Device, PairingSession, ProgressShare, RelayedEvent, ResetSession
+from app.models import Device, PairingSession, ProgressShare, PushToken, RelayedEvent, ResetSession
 from app.security import RateLimiter, registration_message
 
 
@@ -42,7 +42,7 @@ def _clean_state():
     engine = get_engine()
     create_all()
     with engine.connect() as conn:
-        for model in (ProgressShare, RelayedEvent, ResetSession, PairingSession, Device):
+        for model in (PushToken, ProgressShare, RelayedEvent, ResetSession, PairingSession, Device):
             conn.execute(model.__table__.delete())
         conn.commit()
     RateLimiter._buckets.clear()

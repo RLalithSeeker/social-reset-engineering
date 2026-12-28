@@ -16,6 +16,7 @@ import com.socialreset.app.MainActivity
 import com.socialreset.app.SocialResetApp
 import com.socialreset.app.notifications.AppNotifier
 import com.socialreset.app.passes.Pass
+import com.socialreset.app.platform.EmergencyNumber
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.ui.block.BlockActions
 import com.socialreset.app.ui.block.BlockRoute
@@ -49,7 +50,7 @@ class BlockOverlayActivity : ComponentActivity() {
             onOpenFocus = { openMain(AppNotifier.DESTINATION_FOCUS) },
             onOpenPeople = { openMain(AppNotifier.DESTINATION_PEOPLE) },
             onChangedMind = ::giveBack,
-            onCallEmergency = { dial("112") },
+            onCallEmergency = { dial(EmergencyNumber.here(this)) },
             onCallSomeone = { dial(null) },
             onCheckIn = viewModel::openChat,
             onSend = viewModel::send,

@@ -344,9 +344,9 @@ private fun WindowSection(draft: RuleDraft, onEdit: (RuleDraft.() -> RuleDraft) 
         Spacer(Modifier.height(16.dp))
         TailWindow(draft.startMinute, draft.endMinute)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Small("00:00")
-            Small("12:00")
-            Small("24:00")
+            Small("12 AM")
+            Small("12 PM")
+            Small("12 AM")
         }
         Spacer(Modifier.height(12.dp))
         Body(LocalContext.current.resources.windowSummary(draft.startMinute, draft.endMinute))
@@ -378,14 +378,14 @@ private fun TimeField(label: String, minute: Int, wrong: Boolean, modifier: Modi
         horizontalAlignment = Alignment.Start,
     ) {
         Small(label)
-        Text(minuteOfDayText(minute), style = SrType.headline.tnum().capScale(1.2f), maxLines = 1)
+        Text(minuteOfDayText(minute), style = SrType.headlineSmall.tnum().capScale(1.2f), maxLines = 1)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeDialog(title: String, minute: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
-    val picker = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = true)
+    val picker = rememberTimePickerState(initialHour = minute / 60, initialMinute = minute % 60, is24Hour = false)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title, style = SrType.headlineSmall) },

@@ -23,6 +23,16 @@ class Device(SQLModel, table=True):
     created_at: datetime = Field(default_factory=_now)
 
 
+class PushToken(SQLModel, table=True):
+    """Where Google can wake a phone. Belongs to one device; a new token replaces the old one."""
+
+    __tablename__ = "push_tokens"
+
+    device_id: str = Field(primary_key=True)
+    token: str
+    updated_at: datetime = Field(default_factory=_now)
+
+
 class PairingSession(SQLModel, table=True):
     __tablename__ = "pairing_sessions"
 

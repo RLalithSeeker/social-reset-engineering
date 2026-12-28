@@ -8,4 +8,4 @@ USER relay
 ENV SR_DATABASE_URL=sqlite:////data/socialreset.db
 EXPOSE 8099
 # One process: the rate limits live in its memory.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8099", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8099} --proxy-headers --forwarded-allow-ips '*'"]

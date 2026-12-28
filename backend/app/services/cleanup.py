@@ -48,5 +48,9 @@ def run_cleanup() -> int:
 async def cleanup_loop() -> None:
     settings = get_settings()
     while True:
+        # First at once: a free host sleeps and restarts, and might never reach the end of the wait.
+        try:
+            await asyncio.to_thread(run_cleanup)
+        except Exception as error:
+            logger.warning("cleanup_failed reason=%s", type(error).__name__)
         await asyncio.sleep(settings.cleanup_interval_seconds)
-        await asyncio.to_thread(run_cleanup)

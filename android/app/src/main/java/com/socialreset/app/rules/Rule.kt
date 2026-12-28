@@ -40,6 +40,14 @@ data class DailyLimit(
         require(minutesPerDay in 0..1440) { "minutesPerDay out of range" }
         requireDays(days)
     }
+
+    /** How long before the end to say so. Null: too short a limit for a warning to help. */
+    val warnSeconds: Long?
+        get() = when {
+            minutesPerDay >= 15 -> 5 * 60L
+            minutesPerDay >= 5 -> 60L
+            else -> null
+        }
 }
 
 /**
