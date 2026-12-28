@@ -151,7 +151,7 @@ A closed connection is not an answer, however politely it closed.
 
 Three rings, from fast to slow. Stop at the ring that covers the change.
 
-1. The unit tests of the changed area and of the areas that lean on it.
+1. The unit tests that run the changed lines. Which test runs which line is recorded with JaCoCo, not guessed.
 2. The journeys on an emulator that walk through that area, once (`android/journeys`).
 3. By eye, only what a test cannot judge: a changed picture, a changed card, a real phone.
 
