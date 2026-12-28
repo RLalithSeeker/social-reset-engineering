@@ -9,6 +9,7 @@ import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.rules.Rule
 import com.socialreset.app.rules.RuleRepository
 import com.socialreset.app.rules.Schedule
+import com.socialreset.app.rules.upsertPerApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +33,7 @@ data class RuleDraft(
     val apps: List<AppRef> = emptyList(),
     val days: Set<Int> = Rule.EVERY_DAY,
     val minutes: Int = 60,
-    val shared: Boolean = true,
+    val shared: Boolean = false,
     val startMinute: Int = 22 * 60 + 30,
     val endMinute: Int = 7 * 60,
     val enabled: Boolean = true,
@@ -70,7 +71,7 @@ data class RuleDraft(
                 name = rule.name, apps = rule.apps, days = rule.days, enabled = rule.enabled, id = rule.id, policyId = rule.policyId,
             )
             return when (rule) {
-                is DailyLimit -> common.copy(minutes = rule.minutesPerDay, shared = rule.shared || rule.apps.size <= 1)
+                is DailyLimit -> common.copy(minutes = rule.minutesPerDay, shared = rule.shared)
                 is Schedule -> common.copy(startMinute = rule.startMinuteOfDay, endMinute = rule.endMinuteOfDay)
             }
         }
@@ -81,6 +82,10 @@ data class RuleEditorUiState(
     val isNew: Boolean,
     /** Null while the rule is being read. */
     val draft: RuleDraft? = null,
+    /** More than one while limits for several apps are set one after another; [draft] is the one [at] this place. */
+    val count: Int = 1,
+    val at: Int = 0,
+    val next: AppRef? = null,
     /** Filled once the user tried to save, then follows the draft. */
     val problems: Set<DraftProblem> = emptySet(),
     /** Goes up on each refused save, so the screen can move to the first problem again. */
@@ -97,25 +102,31 @@ class RuleEditorViewModel(
     private val rules: RuleRepository,
     private val saved: SavedStateHandle,
     apps: List<AppRef> = emptyList(),
+    /** For a new limit on several apps: one for all of them, or one each. */
+    together: Boolean = true,
 ) : ViewModel() {
+    private var drafts = emptyList<RuleDraft>()
+    private var at = saved.get<Int>(AT) ?: 0
+
     private val _state = MutableStateFlow(RuleEditorUiState(isNew = ruleId == null))
     val state: StateFlow<RuleEditorUiState> = _state.asStateFlow()
 
     init {
-        val restored = saved.get<String>(DRAFT)?.let { runCatching { JSON.decodeFromString<RuleDraft>(it) }.getOrNull() }
+        val restored = saved.get<String>(DRAFT)?.let { runCatching { JSON.decodeFromString<List<RuleDraft>>(it) }.getOrNull()?.takeIf { all -> at in all.indices } }
         when {
             restored != null -> show(restored)
-            ruleId == null -> show(RuleDraft(apps = apps))
+            ruleId == null && !together && apps.size > 1 -> show(apps.map { RuleDraft(apps = listOf(it)) })
+            ruleId == null -> show(listOf(RuleDraft(apps = apps, shared = apps.size > 1)))
             else -> viewModelScope.launch {
                 val rule = rules.observe().first().firstOrNull { it.id == ruleId }
-                if (rule == null) _state.update { it.copy(finished = true) } else show(RuleDraft.of(rule))
+                if (rule == null) _state.update { it.copy(finished = true) } else show(listOf(RuleDraft.of(rule)))
             }
         }
     }
 
     fun edit(change: RuleDraft.() -> RuleDraft) {
         val draft = _state.value.draft ?: return
-        show(draft.change())
+        show(drafts.toMutableList().also { it[at] = draft.change() })
     }
 
     /** The picker is open; only its answer may replace the apps. */
@@ -139,8 +150,38 @@ class RuleEditorViewModel(
             _state.update { it.copy(problems = problems, refusals = it.refusals + 1) }
             return
         }
-        write { rules.upsert(draft.toRule(kind, defaultName)) }
+        if (at < drafts.lastIndex) {
+            // Most people want the same days for all, and the minutes are what they came for.
+            val days = drafts.mapIndexed { index, it -> if (index == at + 1 && it.days == Rule.EVERY_DAY) it.copy(days = draft.days) else it }
+            return go(at + 1, days)
+        }
+        write { drafts.forEach { store(it.toRule(kind, if (drafts.size > 1) it.apps.first().label else defaultName)) } }
     }
+
+    /** What is set here also counts for the apps that did not have their turn yet. */
+    fun saveForRest() {
+        val now = _state.value
+        val draft = now.draft ?: return
+        if (now.busy || now.finished || draft.problems(kind).isNotEmpty()) return save("")
+        show(drafts.mapIndexed { index, it -> if (index > at) it.copy(minutes = draft.minutes, days = draft.days) else it })
+        write { drafts.forEach { store(it.toRule(kind, it.apps.first().label)) } }
+    }
+
+    /** False when there is no app before this one, and the screen has to go. */
+    fun back(): Boolean {
+        if (at == 0 || _state.value.busy) return false
+        go(at - 1, drafts)
+        return true
+    }
+
+    private fun go(to: Int, all: List<RuleDraft>) {
+        at = to
+        saved[AT] = to
+        _state.update { it.copy(problems = emptySet(), refusals = 0, saveFailed = false) }
+        show(all)
+    }
+
+    private suspend fun store(rule: Rule) = if (rule is DailyLimit) rules.upsertPerApp(rule) else rules.upsert(rule)
 
     fun delete() {
         val now = _state.value
@@ -164,15 +205,21 @@ class RuleEditorViewModel(
         }
     }
 
-    private fun show(draft: RuleDraft) {
-        saved[DRAFT] = JSON.encodeToString(draft)
+    private fun show(all: List<RuleDraft>) {
+        drafts = all
+        val draft = all[at]
+        saved[DRAFT] = JSON.encodeToString(all)
         _state.update {
-            it.copy(draft = draft, problems = if (it.refusals > 0) draft.problems(kind) else emptySet())
+            it.copy(
+                draft = draft, count = all.size, at = at, next = all.getOrNull(at + 1)?.apps?.firstOrNull(),
+                problems = if (it.refusals > 0) draft.problems(kind) else emptySet(),
+            )
         }
     }
 
     private companion object {
-        const val DRAFT = "draft"
+        const val DRAFT = "drafts"
+        const val AT = "at"
         const val EXPECTING = "expectingApps"
         val JSON = Json { encodeDefaults = true }
     }

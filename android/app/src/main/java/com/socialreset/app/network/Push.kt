@@ -9,7 +9,6 @@ import com.google.firebase.messaging.RemoteMessage
 import com.socialreset.app.BuildConfig
 import com.socialreset.app.SocialResetApp
 import com.socialreset.app.core.logging.Log
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -47,14 +46,7 @@ class PushService : FirebaseMessagingService() {
 
     /** Has a thread of its own. Android may stop the process when this returns, so it stays until the request could arrive. */
     override fun onMessageReceived(message: RemoteMessage) {
-        val connection = (application as? SocialResetApp)?.container?.relayConnection ?: return
-        runBlocking {
-            connection.wake()
-            delay(ARRIVE_MILLIS)
-        }
-    }
-
-    private companion object {
-        const val ARRIVE_MILLIS = 12_000L
+        val container = (application as? SocialResetApp)?.container ?: return
+        runBlocking { container.fetchFromRelay() }
     }
 }

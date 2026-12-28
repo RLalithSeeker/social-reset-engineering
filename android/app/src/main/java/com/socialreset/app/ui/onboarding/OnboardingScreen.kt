@@ -75,6 +75,7 @@ import com.socialreset.app.ui.kit.rememberHaptics
 import com.socialreset.app.ui.limits.AppPickList
 import com.socialreset.app.ui.limits.AppPickerUiState
 import com.socialreset.app.ui.limits.AppPickerViewModel
+import com.socialreset.app.ui.limits.ShareCards
 import com.socialreset.app.ui.limits.appNames
 import com.socialreset.app.ui.permissions.PermissionRows
 import com.socialreset.app.ui.permissions.PermissionsFooter
@@ -111,25 +112,33 @@ fun OnboardingRoute(onFinished: () -> Unit, onHaveCode: () -> Unit) {
     ) { step ->
         when (step) {
             OnboardingStep.WELCOME -> WelcomeStep(viewModel::next, onHaveCode, look)
-            OnboardingStep.NAME -> NameStep(state.name, viewModel::setName, viewModel::saveName, viewModel::back, look)
-            OnboardingStep.APPS -> AppsStep(apps, picker::search, picker::toggle, picker::load, viewModel::next, viewModel::back, look)
-            OnboardingStep.MINUTES -> MinutesStep(
-                state = state,
-                apps = apps.selected,
-                averageSeconds = averageOfSelected(apps),
-                onMinutes = viewModel::setMinutes,
-                onSet = { viewModel.setLimit(apps.selected, resources.appNames(apps.selected.map { it.label })) },
-                onBack = viewModel::back,
-                look = look,
-            )
-            OnboardingStep.PERMISSIONS -> PermissionsStep(viewModel::back, onFinished, look)
+            OnboardingStep.NAME -> NameStep(state.steps, state.name, viewModel::setName, viewModel::saveName, viewModel::back, look)
+            OnboardingStep.APPS -> AppsStep(state.steps, apps, picker::search, picker::toggle, picker::load, { viewModel.setApps(apps.selected) }, viewModel::back, look)
+            OnboardingStep.SHARE -> StepPage(state.steps, step, viewModel::back) {
+                Headline(stringResource(R.string.b_share_question))
+                Spacer(Modifier.height(16.dp))
+                ShareCards(state.apps, viewModel::setTogether)
+            }
+            OnboardingStep.MINUTES -> {
+                val name = resources.appNames(state.apps.map { it.label })
+                MinutesStep(
+                    state = state,
+                    averageSeconds = averageOf(state.current, apps),
+                    onMinutes = viewModel::setMinutes,
+                    onSet = { viewModel.setLimit(name) },
+                    onSetForRest = { viewModel.setLimitForRest(name) },
+                    onBack = viewModel::back,
+                    look = look,
+                )
+            }
+            OnboardingStep.PERMISSIONS -> PermissionsStep(state.steps, viewModel::back, onFinished, look)
         }
     }
 }
 
 /** Null unless there is a reading for at least one chosen app. */
-internal fun averageOfSelected(state: AppPickerUiState): Long? =
-    state.apps.filter { state.isSelected(it.app) }.mapNotNull { it.averageSeconds }.takeIf { it.isNotEmpty() }?.sum()
+internal fun averageOf(chosen: List<AppRef>, state: AppPickerUiState): Long? =
+    state.apps.filter { row -> chosen.any { it.packageName == row.app.packageName } }.mapNotNull { it.averageSeconds }.takeIf { it.isNotEmpty() }?.sum()
 
 /** It is night and the Keeper sleeps. Wake it, day floods in, and only then does it begin. */
 @Composable
@@ -172,6 +181,7 @@ fun WelcomeStep(onStart: () -> Unit, onHaveCode: () -> Unit, look: KeeperLook = 
 
 @Composable
 private fun StepPage(
+    steps: List<OnboardingStep>,
     step: OnboardingStep,
     onBack: () -> Unit,
     scroll: Boolean = true,
@@ -184,8 +194,8 @@ private fun StepPage(
     header = {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SrIconButton(R.drawable.ic_back, stringResource(R.string.b_back), onBack)
-            val count = OnboardingStep.shown.size
-            val number = OnboardingStep.shown.indexOf(step) + 1
+            val count = steps.size
+            val number = steps.indexOf(step) + 1
             TailProgress(
                 number.toFloat() / count, Modifier.weight(1f), description = stringResource(R.string.a_step_of, number, count),
             )
@@ -199,9 +209,9 @@ private fun StepPage(
 
 /** Asked at the start, so that whoever pairs with this phone later knows who it is. */
 @Composable
-private fun NameStep(name: String, onName: (String) -> Unit, onSave: () -> Unit, onBack: () -> Unit, look: KeeperLook) {
+private fun NameStep(steps: List<OnboardingStep>, name: String, onName: (String) -> Unit, onSave: () -> Unit, onBack: () -> Unit, look: KeeperLook) {
     StepPage(
-        OnboardingStep.NAME, onBack, field = Field.People,
+        steps, OnboardingStep.NAME, onBack, field = Field.People,
         dock = { PrimaryButton(stringResource(R.string.b_next), onSave, Modifier.fillMaxWidth(), enabled = name.isNotBlank()) },
     ) {
         Keeper(look, Modifier.align(Alignment.CenterHorizontally).size(116.dp, 145.dp), Pose.Wave, Mood.Joy)
@@ -224,6 +234,7 @@ private fun NameStep(name: String, onName: (String) -> Unit, onSave: () -> Unit,
 
 @Composable
 fun AppsStep(
+    steps: List<OnboardingStep>,
     state: AppPickerUiState,
     onSearch: (String) -> Unit,
     onToggle: (AppRef) -> Unit,
@@ -234,7 +245,7 @@ fun AppsStep(
 ) {
     val count = state.selected.size
     StepPage(
-        OnboardingStep.APPS, onBack, scroll = false,
+        steps, OnboardingStep.APPS, onBack, scroll = false,
         dock = {
             if (!rememberTyping()) Armful(state.selected, look)
             PrimaryButton(
@@ -280,24 +291,28 @@ private val FIRST_MINUTES = 5..180
 @Composable
 fun MinutesStep(
     state: OnboardingUiState,
-    apps: List<AppRef>,
     averageSeconds: Long?,
     onMinutes: (Int) -> Unit,
     onSet: () -> Unit,
+    onSetForRest: () -> Unit,
     onBack: () -> Unit,
     look: KeeperLook = Personality.GENTLE.look,
 ) {
+    val apps = state.current
     StepPage(
-        OnboardingStep.MINUTES, onBack, field = Field.Limits,
+        state.steps, OnboardingStep.MINUTES, onBack, field = Field.Limits,
         dock = {
             if (state.saveFailed) {
                 Strip(StripKind.Problem, stringResource(R.string.b_save_failed), text = stringResource(R.string.b_save_failed_text))
                 Spacer(Modifier.height(12.dp))
             }
             PrimaryButton(
-                stringResource(R.string.b_onboarding_set), onSet, Modifier.fillMaxWidth(),
-                enabled = apps.isNotEmpty(), loading = state.saving,
+                stringResource(R.string.b_onboarding_set).let { set -> state.next?.let { stringResource(R.string.b_share_next, set, it.label) } ?: set },
+                onSet, Modifier.fillMaxWidth(), enabled = apps.isNotEmpty(), loading = state.saving,
             )
+            if (!state.together && state.apps.size - state.at > 2) {
+                QuietButton(stringResource(R.string.b_share_rest), onSetForRest, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = !state.saving)
+            }
         },
     ) {
         Headline(stringResource(R.string.b_onboarding_minutes))
@@ -323,9 +338,9 @@ fun MinutesStep(
 }
 
 @Composable
-private fun PermissionsStep(onBack: () -> Unit, onFinished: () -> Unit, look: KeeperLook) {
+private fun PermissionsStep(steps: List<OnboardingStep>, onBack: () -> Unit, onFinished: () -> Unit, look: KeeperLook) {
     val permissions = rememberPermissions()
-    StepPage(OnboardingStep.PERMISSIONS, onBack, field = Field.Day, dock = { PermissionsFooter(permissions.state, permissions.allow, onFinished) }) {
+    StepPage(steps, OnboardingStep.PERMISSIONS, onBack, field = Field.Day, dock = { PermissionsFooter(permissions.state, permissions.allow, onFinished) }) {
         PermissionsKeeper(permissions.state, look)
         Headline(stringResource(R.string.b_onboarding_permissions), Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(8.dp))

@@ -48,6 +48,15 @@ data class DailyLimit(
             minutesPerDay >= 5 -> 60L
             else -> null
         }
+
+    /**
+     * What "separate" means: a limit of its own for each app. The first keeps the identity of this one, and the others always
+     * get the same one, so doing it again after a crash changes nothing.
+     */
+    fun perApp(): List<DailyLimit> = if (shared || apps.size <= 1) listOf(this) else apps.mapIndexed { index, app ->
+        fun own(of: String) = if (index == 0) of else UUID.nameUUIDFromBytes("$of/${app.packageName}".toByteArray()).toString()
+        copy(name = app.label, apps = listOf(app), id = own(id), policyId = own(policyId))
+    }
 }
 
 /**

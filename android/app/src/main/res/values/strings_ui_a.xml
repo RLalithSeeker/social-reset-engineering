@@ -105,7 +105,10 @@
     <string name="a_check_in_with">Check in with %1$s</string>
     <string name="a_ask_person">Ask a person</string>
     <string name="a_ask_name">Ask %1$s</string>
-    <string name="a_ask_name_too">Ask %1$s too</string>
+    <string name="a_ask_name_instead">Ask %1$s instead</string>
+    <string name="a_asks_spent">Your friends have opened enough for today. You can ask again after midnight.</string>
+    <string name="a_asks_many">You have asked a lot today. You can ask again after midnight.</string>
+    <string name="a_asks_refused">You can ask a friend again at %1$s.</string>
     <string name="a_ask_someone_else">Ask someone else</string>
     <string name="a_asking">Asking %1$s</string>
     <string name="a_ask_failed">Could not reach %1$s.</string>

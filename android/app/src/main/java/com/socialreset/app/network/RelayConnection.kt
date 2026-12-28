@@ -4,6 +4,7 @@ import com.socialreset.app.core.logging.Log
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -23,7 +24,7 @@ class RelayConnection(
     private val onConnected: suspend () -> Unit = {},
     private val initialBackoffMillis: Long = 1_000,
     private val maxBackoffMillis: Long = 60_000,
-    private val pingMillis: Long = 45_000,
+    private val pingMillis: Long = 90_000,
     private val jitter: () -> Double = { Random.nextDouble(0.8, 1.2) },
 ) {
     private val _connected = MutableStateFlow(false)
@@ -53,6 +54,7 @@ class RelayConnection(
 
     /** Google woke the phone because something waits. A socket from before the phone slept looks alive and is not. */
     suspend fun wake() {
+        if (!_connected.value) return start()
         val before = eventsSeen
         delay(WAKE_GRACE_MILLIS)
         if (eventsSeen != before) return
@@ -90,6 +92,7 @@ class RelayConnection(
     }
 
     /** Runs one socket until it closes. True when it lived long enough to have been accepted. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun session(): Boolean {
         val signals = Channel<Signal>(Channel.UNLIMITED)
         val socket = client.connect(deviceId(), auth.token(), object : WebSocketClient.Listener {
@@ -114,6 +117,8 @@ class RelayConnection(
                         useful = true
                         eventsSeen++
                         onEvent(signal.event)
+                        // Tells the relay that they arrived. The next regular ping may never come: connections are short.
+                        if (signals.isEmpty) socket.send("ping")
                     }
                     Signal.Closed -> return useful
                 }

@@ -53,6 +53,8 @@ class ResetCoordinatorTest {
         val sessionRepository = mockk<SessionRepository> { every { observeOpen() } returns emptyFlow() }
         coEvery { peerRepository.byId("peer") } returns peer
         coEvery { sessionRepository.upsert(any()) } just runs
+        coEvery { sessionRepository.askedSince(any(), any()) } returns emptyList()
+        coEvery { sessionRepository.open() } returns emptyList()
 
         val result = coordinator(
             relay = relay,

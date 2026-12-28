@@ -13,6 +13,10 @@ class SessionRepository(
 
     suspend fun open(): List<ResetSession> = dao.open().map { it.toDomain() }
 
+    /** Open or closed. */
+    suspend fun askedSince(requesterDeviceId: String, fromEpochSeconds: Long): List<ResetSession> =
+        dao.askedSince(requesterDeviceId, fromEpochSeconds).map { it.toDomain() }
+
     suspend fun byId(sessionId: String): ResetSession? =
         dao.byId(sessionId)?.toDomain()
 

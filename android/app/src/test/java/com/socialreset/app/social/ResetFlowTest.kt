@@ -10,9 +10,12 @@ import com.socialreset.app.network.ApiClient
 import com.socialreset.app.network.RelayEvent
 import com.socialreset.app.network.ResetRelayApi
 import com.socialreset.app.passes.PassManager
+import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.BlockCause
 import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.testing.CHAT
+import com.socialreset.app.testing.UTC
+import com.socialreset.app.testing.VIDEO
 import com.socialreset.app.testing.testAuth
 import com.socialreset.app.testing.testDatabase
 import com.socialreset.app.testing.testSigner
@@ -43,7 +46,7 @@ class ResetFlowTest {
         val passes = PassManager(db.passDao(), time)
         val sent = mutableListOf<RelayEvent>()
         val heard = mutableListOf<String>()
-        val coordinator = ResetCoordinator({ id }, signer, testAuth(time), this, peers, sessions, passes, time, this)
+        val coordinator = ResetCoordinator({ id }, signer, testAuth(time), this, peers, sessions, passes, time, this, yesPerDay = { 2 }, zone = { UTC })
 
         suspend fun trust(other: Phone) =
             peers.upsertPinned(TrustedPeer(other.id, other.id, other.signer.publicKey(), "F", 0, PeerStatus.ACTIVE, 1))
@@ -182,5 +185,69 @@ class ResetFlowTest {
         val pinned = me.peers.byId("ana")!!
         assertEquals(false, me.peers.upsertPinned(pinned.copy(publicKey = "other")))
         assertEquals(pinned.publicKey, me.peers.byId("ana")!!.publicKey)
+    }
+
+    private suspend fun askFor(app: AppRef, whom: String = "ana") = me.coordinator.requestReset(whom, app, cause, 10)
+
+    private suspend fun yes() {
+        val session = (askFor(CHAT) as Outcome.Ok).value
+        ana.receive(me.sent.takeLast(1))
+        ana.coordinator.acceptRequest(session.sessionId)
+        me.receive(ana.sent)
+    }
+
+    @Test
+    fun `all friends together open only so much a day`() = runTest {
+        val ben = Phone("ben")
+        me.trust(ana)
+        me.trust(ben)
+        ana.trust(me)
+        repeat(2) { yes() }
+        val stop = me.coordinator.whyNotAsk(VIDEO.packageName)!!
+        assertEquals(NoAsking.Reason.SPENT, stop.reason)
+        assertEquals("another friend does not help", RejectionReason.NOT_NOW, reason(askFor(VIDEO, "ben")))
+        time.advance(stop.until - time.wallClockSeconds())
+        assertNull("a new day", me.coordinator.whyNotAsk(VIDEO.packageName))
+    }
+
+    @Test
+    fun `a no counts for everybody, for this app and for half an hour`() = runTest {
+        val ben = Phone("ben")
+        val id = ask()
+        me.trust(ben)
+        time.advance(20 * 60)
+        ana.coordinator.declineRequest(id)
+        me.receive(ana.sent)
+        assertEquals(NoAsking.Reason.REFUSED, me.coordinator.whyNotAsk(CHAT.packageName)!!.reason)
+        assertEquals(RejectionReason.NOT_NOW, reason(askFor(CHAT, "ben")))
+        assertNull(me.coordinator.whyNotAsk(VIDEO.packageName))
+        time.advance(29 * 60)
+        assertNotNull(me.coordinator.whyNotAsk(CHAT.packageName))
+        time.advance(60)
+        assertNull(me.coordinator.whyNotAsk(CHAT.packageName))
+    }
+
+    @Test
+    fun `asking the next one takes the first question back`() = runTest {
+        val ben = Phone("ben")
+        val id = ask()
+        me.trust(ben)
+        askFor(CHAT, "ben")
+        assertEquals("ben", me.coordinator.outgoing.first().single().peerDeviceId)
+        ana.coordinator.acceptRequest(id)
+        me.receive(ana.sent)
+        assertNull("too late to say yes", me.passes.activeFor(CHAT.packageName))
+        ana.receive(me.sent.filter { it.recipientDeviceId == "ana" }.takeLast(1))
+        assertEquals(emptyList<ResetSession>(), ana.coordinator.incoming.first())
+    }
+
+    @Test
+    fun `friends are not asked all day long, and what was never sent does not count`() = runTest {
+        me.trust(ana)
+        online = false
+        repeat(12) { askFor(CHAT) }
+        online = true
+        repeat(AskPolicy.ASKS_PER_DAY) { assertTrue(askFor(CHAT) is Outcome.Ok) }
+        assertEquals(NoAsking.Reason.TOO_MANY, me.coordinator.whyNotAsk(CHAT.packageName)!!.reason)
     }
 }

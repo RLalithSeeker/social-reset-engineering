@@ -37,10 +37,15 @@ import com.socialreset.app.passes.PassManager
 import com.socialreset.app.people.ProgressSharing
 import com.socialreset.app.platform.PackageCatalog
 import com.socialreset.app.platform.PermissionChecker
+import com.socialreset.app.platform.ScreensShown
 import com.socialreset.app.platform.WakeJob
+import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.rules.RuleRepository
+import com.socialreset.app.rules.upsertPerApp
+import com.socialreset.app.social.AskPolicy
 import com.socialreset.app.social.ResetCoordinator
 import com.socialreset.app.usage.AndroidUsageEventSource
+import com.socialreset.app.usage.UsageEventCache
 import com.socialreset.app.usage.UsageRepository
 import com.socialreset.app.usage.UsageRepositoryImpl
 import java.io.IOException
@@ -50,11 +55,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 
 class SocialResetApp : Application() {
     lateinit var container: AppContainer
@@ -83,14 +92,13 @@ class AppContainer(app: Application) {
     val timeSource = SystemTimeSource(app)
     val database = AppDatabase.build(app)
     val identity = DeviceIdentityManager(app)
-    private val httpClient = OkHttpClient()
 
     val packageCatalog = PackageCatalog(app)
     val permissionChecker = PermissionChecker(app)
     val notifier = AppNotifier(app)
 
     val ruleRepository: RuleRepository = RuleRepositoryImpl(database.ruleDao(), appScope)
-    private val usage = UsageRepositoryImpl(AndroidUsageEventSource(app), database.journalDao(), timeSource)
+    private val usage = UsageRepositoryImpl(UsageEventCache(AndroidUsageEventSource(app), timeSource), database.journalDao(), timeSource)
     val usageRepository: UsageRepository = usage
     val passManager = PassManager(database.passDao(), timeSource)
     val focusManager = FocusManager(database.focusDao(), timeSource)
@@ -114,7 +122,7 @@ class AppContainer(app: Application) {
         ignoredPackages = packageCatalog::notScreenTime,
     )
 
-    private val apiClient = ApiClient(BuildConfig.RELAY_BASE_URL, httpClient)
+    private val apiClient = ApiClient(BuildConfig.RELAY_BASE_URL)
     private val relayAuth = RelayAuth(timeSource) {
         identity.knownToRelay = true
         apiClient.registerDevice(
@@ -144,6 +152,7 @@ class AppContainer(app: Application) {
         passManager = passManager,
         timeSource = timeSource,
         listener = notifier,
+        yesPerDay = { AskPolicy.yesPerDay(keeperRepository.profile.first().strictness) },
     )
     val progressSharing = ProgressSharing(
         localDeviceId = { identity.deviceId },
@@ -158,9 +167,11 @@ class AppContainer(app: Application) {
         scope = appScope,
     )
 
-    /** Runs by itself while there is an active peer; [RelayConnection.start] retries at once. */
+    private var syncedAtMillis: Long? = null
+
+    /** Runs by itself while [relayNeeded]; [RelayConnection.start] retries at once. */
     val relayConnection = RelayConnection(
-        client = WebSocketClient(BuildConfig.RELAY_WS_URL, httpClient),
+        client = WebSocketClient(BuildConfig.RELAY_WS_URL),
         auth = relayAuth,
         deviceId = { identity.deviceId },
         scope = appScope,
@@ -168,7 +179,15 @@ class AppContainer(app: Application) {
             val result = resetCoordinator.handleInbound(event)
             if (result is Outcome.Rejected) Log.w("Dropped ${event.type}: ${result.reason}")
         },
-        onConnected = { appScope.launch { progressSharing.sync() } },
+        onConnected = {
+            val now = timeSource.elapsedRealtimeMillis()
+            // Connecting is frequent now, and weekly totals do not change that fast.
+            if (syncedAtMillis.let { it == null || now - it > SYNC_EVERY_MILLIS }) {
+                syncedAtMillis = now
+                appScope.launch { progressSharing.sync() }
+            }
+            if (pushKnownAtMillis.value.let { it == null || now - it > PUSH_AGAIN_MILLIS }) Push.address(::pushAddressChanged)
+        },
     )
 
     val keeperRepository: KeeperRepository = KeeperRepositoryImpl(database.keeperDao(), timeSource)
@@ -202,6 +221,38 @@ class AppContainer(app: Application) {
 
     private var aliveOn: LocalDate? = null
 
+    private val screens = ScreensShown().also(app::registerActivityLifecycleCallbacks)
+    private val fetching = MutableStateFlow(0)
+
+    /** When the relay last took this phone's push address. Null: Google cannot wake this phone, or not yet. */
+    private val pushKnownAtMillis = MutableStateFlow<Long?>(null)
+
+    /**
+     * An open connection keeps the radio of a phone awake, so there is one only while somebody looks, or while something was
+     * announced by Google. A phone that Google cannot wake has to stay connected.
+     */
+    private fun relayNeeded(): Flow<Boolean> = combine(
+        peerRepository.observeAll().map { peers -> peers.any { it.isActive } },
+        screens.main,
+        combine(screens.block, resetCoordinator.outgoing) { shown, asked -> shown && asked.isNotEmpty() },
+        fetching,
+        pushKnownAtMillis,
+    ) { paired, inApp, waiting, fetching, pushKnown ->
+        paired && (inApp || waiting || fetching > 0 || pushKnown == null)
+    }.distinctUntilChanged()
+
+    /** Google says that something waits. Stays until it could arrive, because Android may stop the process afterwards. */
+    internal suspend fun fetchFromRelay() {
+        if (!BuildConfig.FRIENDS || peerRepository.observeAll().first().none { it.isActive }) return
+        fetching.update { it + 1 }
+        try {
+            relayConnection.wake()
+            delay(ARRIVE_MILLIS)
+        } finally {
+            fetching.update { it - 1 }
+        }
+    }
+
     /** Restores what was running before the process went away. */
     fun start() {
         appScope.launch {
@@ -221,15 +272,19 @@ class AppContainer(app: Application) {
             }
         }
         appScope.launch {
-            peerRepository.observeAll().map { peers -> peers.any { it.isActive } }.distinctUntilChanged()
-                .collectLatest {
-                    if (it && BuildConfig.FRIENDS) {
-                        relayConnection.start()
-                        Push.address(::pushAddressChanged)
-                    } else {
-                        relayConnection.stop()
-                    }
+            relayNeeded().collectLatest {
+                if (it && BuildConfig.FRIENDS) {
+                    relayConnection.start()
+                } else {
+                    // From one of our screens to the next there is a moment without any.
+                    delay(LINGER_MILLIS)
+                    relayConnection.stop()
                 }
+            }
+        }
+        appScope.launch {
+            // Up to 2.3 "separate" was a switch inside one limit.
+            ruleRepository.observe().first().filterIsInstance<DailyLimit>().filter { it.perApp().size > 1 }.forEach { ruleRepository.upsertPerApp(it) }
         }
     }
 
@@ -242,11 +297,14 @@ class AppContainer(app: Application) {
     /** Only for somebody who is known to the relay anyway: registering is part of asking for a token. */
     internal fun pushAddressChanged(address: String) {
         if (!identity.knownToRelay) return
+        // Until the relay has the new one, only an open connection brings anything.
+        pushKnownAtMillis.value = null
         appScope.launch {
             try {
                 relayAuth.call { apiClient.putPushToken(it, address) }
+                pushKnownAtMillis.value = timeSource.elapsedRealtimeMillis()
             } catch (e: IOException) {
-                Log.w("Push address not sent; the next start tries again", e)
+                Log.w("Push address not sent; the next connection tries again", e)
             } catch (e: ApiClient.ApiException) {
                 Log.w("Push address refused", e)
             }
@@ -295,5 +353,12 @@ class AppContainer(app: Application) {
             delay((next - timeSource.wallClockSeconds()).coerceAtLeast(0) * 1000 + 500)
             resetCoordinator.expireStale()
         }
+    }
+
+    private companion object {
+        const val ARRIVE_MILLIS = 12_000L
+        const val LINGER_MILLIS = 20_000L
+        const val SYNC_EVERY_MILLIS = 15 * 60_000L
+        const val PUSH_AGAIN_MILLIS = 24 * 3600_000L
     }
 }

@@ -133,6 +133,7 @@ internal object Routes {
 
 private const val PICKED = "picked"
 private const val CURRENT = "current"
+private const val TOGETHER = "together"
 
 /** Only the screen on top may navigate, so a double tap or a late callback does nothing. */
 private fun NavBackStackEntry.isOnTop() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
@@ -269,17 +270,20 @@ fun AppShell(
                         NewRuleRoute(
                             apps = remember(apps) { decodeApps(apps) },
                             onApps = { entry.savedStateHandle[CURRENT] = it?.let(::encodeApps) },
-                            onKind = { go(if (it == RuleKind.LIMIT) Routes.limit(null) else Routes.schedule(null)) },
+                            onKind = { kind, together ->
+                                entry.savedStateHandle[TOGETHER] = together
+                                go(if (kind == RuleKind.LIMIT) Routes.limit(null) else Routes.schedule(null))
+                            },
                             onBack = back,
                         )
                     }
                     fun editor(route: String, kind: RuleKind) = screen(route) { entry, go, back ->
                         val picked by entry.savedStateHandle.getStateFlow<Array<String>?>(PICKED, null).collectAsState()
-                        val chosen = remember {
-                            nav.previousBackStackEntry?.takeIf { it.destination.route == Routes.NEW }?.savedStateHandle?.get<Array<String>>(CURRENT)
-                        }
+                        val questions = remember { nav.previousBackStackEntry?.takeIf { it.destination.route == Routes.NEW }?.savedStateHandle }
+                        val chosen = remember { questions?.get<Array<String>>(CURRENT) }
                         RuleEditorRoute(
-                            kind, entry.arguments?.getString("id"), remember { decodeApps(chosen).orEmpty() }, remember(picked) { decodeApps(picked) },
+                            kind, entry.arguments?.getString("id"), remember { decodeApps(chosen).orEmpty() },
+                            remember { questions?.get<Boolean>(TOGETHER) ?: true }, remember(picked) { decodeApps(picked) },
                             pickApps(entry, go),
                             // A finished rule closes the questions before it too; Back only goes one step.
                             onDone = { if (entry.isOnTop() && !nav.popBackStack(Routes.NEW, inclusive = true)) nav.popBackStack() },

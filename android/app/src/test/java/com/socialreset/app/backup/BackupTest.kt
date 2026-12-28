@@ -48,4 +48,12 @@ class BackupTest {
         val bent = text.replace("\"minutesPerDay\": 30", "\"minutesPerDay\": -4")
         assertEquals(listOf("Night"), Backup.fromText(bent)!!.rulesToAdd(emptyList()).map { it.name })
     }
+
+    @Test
+    fun `an old limit for each app comes back as one limit per app, once`() {
+        val old = Backup.of(listOf(limit.copy(shared = false)), profile)
+        val rules = old.rulesToAdd(emptyList())
+        assertEquals(listOf("Chat", "Video"), rules.map { it.name })
+        assertEquals(emptyList<Any>(), old.rulesToAdd(rules))
+    }
 }

@@ -66,8 +66,34 @@ class EdgeCases {
     }
 
     @Test
+    fun e00_separateLimitsForTwoApps() {
+        newRule("b_limit", ONE, TWO)
+        see(word("b_share_each"))
+        picture("e00_question")
+        tap(word("b_share_each"))
+        see(word("b_share_step", 1, 2))
+        tap(word("b_min", 30))
+        picture("e00_first")
+        tap(word("b_share_next", word("b_limit_set", word("b_min", 30)), nameOf(TWO)))
+        see(word("b_share_step", 2, 2))
+        tap(word("b_limit_chip_closed"))
+        tap(word("b_limit_set_closed"))
+        see(word("b_limits_add"))
+        picture("e00_cards")
+        assertCloses(TWO)
+        device.pressHome()
+        launch(ONE)
+        SystemClock.sleep(3_000)
+        // Without an account it hands over to the sign-in page of Google.
+        assertTrue("Closed although only the other one is", front() != APP)
+        delete(nameOf(ONE), "b_limit_delete")
+        delete(nameOf(TWO), "b_limit_delete")
+    }
+
+    @Test
     fun e01_oneLimitClosesTwoApps() {
         newRule("b_limit", ONE, TWO)
+        tap(word("b_share_all"))
         tap(word("b_limit_chip_closed"))
         tap(word("b_limit_set_closed"))
         see(word("b_limits_add"))
@@ -249,7 +275,7 @@ class EdgeCases {
     /** The heart of it: the minutes run out while the app is open. Takes up to five minutes. */
     @Test
     fun e11_theLimitRunsOutInsideTheApp() {
-        newRule("b_limit", THREE)
+        newRule("b_limit", UNUSED)
         tap(word("b_min", 15))
         repeat(2) {
             tap(word("a_less", word("b_minutes_a_day")))
@@ -258,12 +284,14 @@ class EdgeCases {
         tap(word("b_limit_set", word("b_min", 5)))
         see(word("b_limits_add"))
         val start = SystemClock.elapsedRealtime()
-        launch(THREE)
+        shell("pm grant $UNUSED android.permission.POST_NOTIFICATIONS")
+        launch(UNUSED)
         SystemClock.sleep(4_000)
-        assumeTrue("Used up already today, so nothing to see run out", front() == THREE)
+        assumeTrue("Used up already today, so nothing to see run out", front() == UNUSED)
         assertTrue("The limit passed and nothing happened", waitFront(APP, 330))
-        see(word("a_used_up_today", nameOf(THREE)))
-        assertTrue("Nobody said that it ends", "${nameOf(THREE)} closes in a minute" in shell("dumpsys notification --noredact"))
+        see(word("a_used_up_today", nameOf(UNUSED)))
+        assertTrue("Nobody said that it ends", "${nameOf(UNUSED)} closes in a minute" in shell("dumpsys notification --noredact"))
+        delete(nameOf(UNUSED), "b_limit_delete")
         android.util.Log.i("Journeys", "Closed after ${(SystemClock.elapsedRealtime() - start) / 1000} s in the app")
     }
 
@@ -374,5 +402,8 @@ class EdgeCases {
         val ONE = Phone.installed("com.google.android.calculator", "com.google.android.calendar", "com.google.android.contacts")
         const val TWO = "com.android.chrome"
         const val THREE = "com.google.android.deskclock"
+
+        /** No other case opens it, so there are minutes left to run out. */
+        const val UNUSED = "com.google.android.contacts"
     }
 }

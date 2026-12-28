@@ -14,7 +14,8 @@ an urge gets a **Hold**, and a paired friend can open the app for you. Every Pas
 - **Check-in.** Say why you want in. The Keeper offers some minutes, asks back, or holds.
 - **Keeper.** Eight personalities, and five levels of strictness.
 - **Focus.** Timed sessions and Pomodoro rounds with chosen apps closed.
-- **People.** Pair with someone by QR code. They can vouch for you when an app is closed.
+- **People.** Pair with someone by QR code. They can vouch for you when an app is closed. All friends
+  together can do so only a few times a day, and one no counts for all of them.
 - **Insights.** Screen time by day and app, check-ins, kept days and a weekly recap.
 - **Emergency.** Always available: opens everything for 30 minutes up to a day, no questions asked.
 

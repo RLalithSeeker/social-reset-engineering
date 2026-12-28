@@ -16,6 +16,7 @@ import com.socialreset.app.network.RelayAuth
 import com.socialreset.app.network.RelayEvent
 import com.socialreset.app.network.ResetRelayApi
 import com.socialreset.app.passes.PassManager
+import com.socialreset.app.passes.PassSource
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.BlockCause
 import kotlinx.coroutines.CancellationException
@@ -26,6 +27,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
 import java.util.UUID
 
 class ResetCoordinator(
@@ -42,6 +45,8 @@ class ResetCoordinator(
     private val verifier: ResetVerifier = FriendAcceptedVerifier(),
     private val sessionIdFactory: () -> String = { UUID.randomUUID().toString() },
     private val eventIdFactory: () -> String = { UUID.randomUUID().toString() },
+    private val yesPerDay: suspend () -> Int = { AskPolicy.yesPerDay(3) },
+    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
 ) {
     /** Told about things the user should hear of even when the app is not open. */
     interface Listener {
@@ -71,6 +76,23 @@ class ResetCoordinator(
         }
     }
 
+    /** Null when a friend may be asked to open [blockedPackage]. */
+    suspend fun whyNotAsk(blockedPackage: String): NoAsking? {
+        val now = timeSource.wallClockSeconds()
+        val today = Instant.ofEpochSecond(now).atZone(zone()).toLocalDate()
+        val start = today.atStartOfDay(zone()).toEpochSecond()
+        // A no from just before midnight still counts.
+        val asked = sessionRepository.askedSince(localDeviceId(), minOf(start, now - 2 * Protocol.RESET_REQUEST_TTL_SECONDS))
+        return AskPolicy.stop(
+            yesToday = passManager.issuedBetween(start, now + 1).count { it.source == PassSource.PEER },
+            yesPerDay = yesPerDay(),
+            asksToday = asked.count { it.createdAt >= start && it.failureReason != NOT_SENT },
+            refusedUntil = asked.filter { it.blockedPackage == blockedPackage && it.failureReason == DECLINED }.maxOfOrNull { it.expiresAt },
+            now = now,
+            midnight = today.plusDays(1).atStartOfDay(zone()).toEpochSecond(),
+        )
+    }
+
     /** Asks [peerDeviceId] to open [app] for [minutes]. The pass starts when their signed grant arrives. */
     suspend fun requestReset(peerDeviceId: String, app: AppRef, cause: BlockCause, minutes: Int): Outcome<ResetSession> =
         requestReset(peerDeviceId, app.packageName, cause.policyId, minutes * 60L, appLabel = app.label)
@@ -86,6 +108,8 @@ class ResetCoordinator(
         val peer = peerRepository.byId(peerDeviceId)
             ?: return@online Outcome.Rejected(RejectionReason.UNKNOWN_PEER)
         if (!peer.isActive) return@online Outcome.Rejected(RejectionReason.PEER_REVOKED)
+        whyNotAsk(blockedPackage)?.let { return@online Outcome.Rejected(RejectionReason.NOT_NOW, it.reason.name) }
+        val before = sessionRepository.open().filter { it.requesterDeviceId == localDeviceId() && it.state != ResetState.UNLOCK_ACTIVE }
 
         val now = timeSource.wallClockSeconds()
         val sessionId = sessionIdFactory()
@@ -131,10 +155,12 @@ class ResetCoordinator(
             relay(event)
         } catch (e: Exception) {
             withContext(NonCancellable) {
-                sessionRepository.upsert(sent.copy(state = ResetState.FAILED, failureReason = "not sent"))
+                sessionRepository.upsert(sent.copy(state = ResetState.FAILED, failureReason = NOT_SENT))
             }
             throw e
         }
+        // One question at a time: with two on their way, two people could say yes.
+        before.forEach { withdraw(it) }
         Outcome.Ok(sent)
     }
 
@@ -189,16 +215,20 @@ class ResetCoordinator(
         val declined = session.transitionTo(ResetState.CANCELLED)
             ?: return@answer Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
         relay(signedEvent(EventType.RESET_REJECTED, session, requester.deviceId, emptyMap()))
-        store(declined.copy(nextOutboundSequence = session.nextOutboundSequence + 1, failureReason = "declined"))
+        store(declined.copy(nextOutboundSequence = session.nextOutboundSequence + 1, failureReason = DECLINED))
     }
 
     /** Withdraws this user's own request. Works offline; the peer is told if possible. */
     suspend fun cancelRequest(sessionId: String): Outcome<ResetSession> = mutex.withLock {
         val session = sessionRepository.byId(sessionId) ?: return@withLock Outcome.Rejected(RejectionReason.UNKNOWN_SESSION)
         if (session.requesterDeviceId != localDeviceId()) return@withLock Outcome.Rejected(RejectionReason.WRONG_TARGET)
+        withdraw(session)
+    }
+
+    private suspend fun withdraw(session: ResetSession): Outcome<ResetSession> {
         val cancelled = session.transitionTo(ResetState.CANCELLED)
-            ?: return@withLock Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
-        store(cancelled.copy(nextOutboundSequence = session.nextOutboundSequence + 1)).also {
+            ?: return Outcome.Rejected(RejectionReason.BAD_STATE, session.state.name)
+        return store(cancelled.copy(nextOutboundSequence = session.nextOutboundSequence + 1)).also {
             tell(signedEvent(EventType.RESET_CANCELLED, session, session.peerDeviceId, emptyMap()))
         }
     }
@@ -326,7 +356,10 @@ class ResetCoordinator(
         return when (event.eventType) {
             EventType.RESET_ACCEPTED -> handleAccepted(session, event)
             EventType.UNLOCK_GRANT -> handleGrant(session, event, peer)
-            EventType.RESET_REJECTED -> close(session, ResetState.FAILED, "declined").also {
+            // From now on the expiry says how long the no lasts.
+            EventType.RESET_REJECTED -> close(
+                session.copy(expiresAt = timeSource.wallClockSeconds() + AskPolicy.REFUSED_SECONDS), ResetState.FAILED, DECLINED,
+            ).also {
                 if (it is Outcome.Ok) listener.onAnswered(it.value, peer, granted = false)
             }
             EventType.RESET_CANCELLED -> close(session, ResetState.CANCELLED, "withdrawn")
@@ -478,6 +511,8 @@ class ResetCoordinator(
 
     private companion object {
         const val DEFAULT_GRANT_SECONDS = 10 * 60L
+        const val DECLINED = "declined"
+        const val NOT_SENT = "not sent"
         const val CLOSED_RETENTION_SECONDS = 30 * 24 * 3600L
     }
 }

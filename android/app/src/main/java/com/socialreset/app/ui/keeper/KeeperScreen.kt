@@ -29,11 +29,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.R
 import com.socialreset.app.keeper.KeeperPolicy
 import com.socialreset.app.keeper.KeeperProfile
 import com.socialreset.app.keeper.ONLINE_ANSWERS
 import com.socialreset.app.keeper.Personality
+import com.socialreset.app.social.AskPolicy
 import com.socialreset.app.ui.crew.Keeper
 import com.socialreset.app.ui.crew.KeeperPicker
 import com.socialreset.app.ui.crew.KeeperState
@@ -133,6 +135,10 @@ fun KeeperScreen(
                 (KeeperPolicy.holdSeconds(profile.strictness) / 60).toInt(),
             )
         )
+        if (BuildConfig.FRIENDS) {
+            val yes = AskPolicy.yesPerDay(profile.strictness)
+            Body(pluralStringResource(R.plurals.b_keeper_strict_friends, yes, yes), Modifier.padding(top = 6.dp))
+        }
         SectionTitle(stringResource(R.string.b_answers))
         AnswerRow(R.string.b_answers_phone, R.string.b_answers_phone_text, profile.cloud != true) { onCloud(false) }
         Hairline()

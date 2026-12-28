@@ -38,7 +38,8 @@ data class Backup(
     /** With new ids, so they cannot replace a rule that is there. A rule that makes no sense is left out. */
     fun rulesToAdd(present: List<Rule>): List<Rule> {
         val known = present.map(::saved).toSet()
-        return rules.take(MAX_RULES).distinct().filter { it !in known }.mapNotNull(::ruleOf)
+        return rules.take(MAX_RULES).mapNotNull(::ruleOf).flatMap { if (it is DailyLimit) it.perApp() else listOf(it) }
+            .distinctBy(::saved).filter { saved(it) !in known }
     }
 
     /** Only what the user picked for the Keeper; what they wrote to it stays as it is here. */

@@ -66,7 +66,7 @@ internal fun ColumnScope.TalkWords(ui: BlockUi, moment: Moment) {
             pluralStringResource(R.plurals.a_passes_spent, all, all), Modifier.padding(bottom = 4.dp),
             style = SrType.headlineSmall, color = LocalField.current.ink,
         )
-        Body(stringResource(if (BuildConfig.FRIENDS) R.string.a_passes_spent_text else R.string.a_passes_spent_alone, ui.keeper.name), Modifier.padding(bottom = 12.dp))
+        Body(stringResource(if (BuildConfig.FRIENDS && ui.noAsking == null) R.string.a_passes_spent_text else R.string.a_passes_spent_alone, ui.keeper.name), Modifier.padding(bottom = 12.dp))
     }
     chat.messages.lastOrNull { it.fromUser }?.let {
         Text(

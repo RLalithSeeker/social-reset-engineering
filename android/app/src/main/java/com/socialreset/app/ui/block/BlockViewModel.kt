@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.socialreset.app.AppContainer
 import com.socialreset.app.core.result.Outcome
+import com.socialreset.app.core.result.RejectionReason
 import com.socialreset.app.core.time.TimeSource
 import com.socialreset.app.data.repository.PeerRepository
 import com.socialreset.app.data.repository.SessionRepository
@@ -23,6 +24,7 @@ import com.socialreset.app.passes.PassSource
 import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.BlockCause
 import com.socialreset.app.rules.Decision
+import com.socialreset.app.social.NoAsking
 import com.socialreset.app.social.ResetCoordinator
 import com.socialreset.app.social.ResetSession
 import com.socialreset.app.social.ResetState
@@ -88,6 +90,8 @@ data class BlockUi(
     val people: List<Person> = emptyList(),
     val request: Request? = null,
     val asking: Asking = Asking.Idle,
+    /** Set while no friend may be asked. Runs out by itself. */
+    val noAsking: NoAsking? = null,
     val chat: CheckInState? = null,
     val keeper: KeeperProfile = KeeperProfile(),
     val passesLeft: Int = 0,
@@ -158,6 +162,9 @@ class BlockViewModel(
         }
     }
 
+    private fun noAsking(app: AppRef): Flow<NoAsking?> =
+        combine(resets.outgoing, passes.observeActive(), keeper.profile) { _, _, _ -> resets.whyNotAsk(app.packageName) }
+
     private val passesLeft: Flow<Int> = combine(keeper.profile, passes.observeActive()) { profile, _ ->
         val start = Instant.ofEpochSecond(time.wallClockSeconds()).atZone(ZoneId.systemDefault()).toLocalDate()
             .atStartOfDay(ZoneId.systemDefault()).toEpochSecond()
@@ -175,8 +182,8 @@ class BlockViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<BlockUi?> = app.filterNotNull().flatMapLatest { app ->
         val place = combine(door(app), page, busy, asking, ::Place)
-        val help = combine(request(app), people, passesLeft, keeper.profile, checkIn.state) { request, people, left, profile, chat ->
-            BlockUi(app, 0, people = people, request = request, passesLeft = left, keeper = profile, chat = chat?.takeIf { it.app.packageName == app.packageName })
+        val help = combine(combine(request(app), noAsking(app), ::Pair), people, passesLeft, keeper.profile, checkIn.state) { (request, no), people, left, profile, chat ->
+            BlockUi(app, 0, people = people, request = request, noAsking = no, passesLeft = left, keeper = profile, chat = chat?.takeIf { it.app.packageName == app.packageName })
         }
         combine(place, help, seconds) { place, help, now ->
             val focused = (place.door as? Door.Closed)?.cause as? BlockCause.InFocus
@@ -186,6 +193,7 @@ class BlockViewModel(
                 page = if (place.page == BlockPage.Chat && focused != null) BlockPage.Door else place.page,
                 focusTick = focused?.let { focus.tick(it.session) },
                 asking = place.asking,
+                noAsking = help.noAsking?.takeIf { it.until > now },
                 crisis = help.chat?.messages.orEmpty().any { it.fromUser && localKeeper.isCrisis(it.text) },
                 busy = place.busy,
             )
@@ -249,7 +257,9 @@ class BlockViewModel(
                 saved[ASKED] = result.value.sessionId
                 asking.value = Asking.Idle
             } else {
-                asking.value = Asking.Failed(person)
+                // The door says by itself why nobody can be asked.
+                val refused = (result as Outcome.Rejected).reason == RejectionReason.NOT_NOW
+                asking.value = if (refused) Asking.Idle else Asking.Failed(person)
             }
         }
     }

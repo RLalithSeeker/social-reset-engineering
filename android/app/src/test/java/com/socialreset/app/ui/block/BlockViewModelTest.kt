@@ -78,7 +78,10 @@ class BlockViewModelTest {
     private val checkIn = CheckInController(
         keeper, LocalKeeper(), RemoteKeeper(offline, testAuth(time)), passes, db.journalDao(), db.keeperDao(), behavior, time, scope, { UTC },
     )
-    private val resets = mockk<ResetCoordinator> { every { outgoing } returns flowOf(emptyList()) }
+    private val resets = mockk<ResetCoordinator> {
+        every { outgoing } returns flowOf(emptyList())
+        coEvery { whyNotAsk(any()) } returns null
+    }
     private val meera = Person("peer", "Meera")
     private val peers = mockk<PeerRepository> {
         every { observeAll() } returns flowOf(

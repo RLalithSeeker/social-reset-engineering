@@ -1,5 +1,6 @@
 package com.socialreset.app.ui.limits
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,19 +85,22 @@ fun RuleEditorRoute(
     ruleId: String?,
     /** What a new rule starts with. */
     apps: List<AppRef>,
+    together: Boolean,
     picked: List<AppRef>?,
     onPickApps: (List<AppRef>) -> Unit,
     /** Saved or deleted. */
     onDone: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val viewModel = containerViewModel { container, saved -> RuleEditorViewModel(kind, ruleId, container.ruleRepository, saved, apps) }
+    val viewModel = containerViewModel { container, saved -> RuleEditorViewModel(kind, ruleId, container.ruleRepository, saved, apps, together) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val resources = LocalContext.current.resources
     LaunchedEffect(picked) { picked?.let(viewModel::applyPicked) }
     LaunchedEffect(state.finished) { if (state.finished) onDone() }
     val container = rememberContainer()
     val averages by produceState(emptyMap<String, Long>(), container) { container?.let { value = it.lastWeekAverages() } }
+    val goBack = { if (!viewModel.back()) onBack() }
+    BackHandler(state.at > 0) { goBack() }
     RuleEditorScreen(
         kind = kind,
         state = state,
@@ -108,8 +112,9 @@ fun RuleEditorRoute(
             onPickApps(state.draft?.apps.orEmpty())
         },
         onSave = { viewModel.save(resources.appNames(state.draft?.apps.orEmpty().map { it.label })) },
+        onSaveForRest = viewModel::saveForRest,
         onDelete = viewModel::delete,
-        onBack = onBack,
+        onBack = { goBack() },
     )
 }
 
@@ -129,6 +134,7 @@ fun RuleEditorScreen(
     onEdit: (RuleDraft.() -> RuleDraft) -> Unit,
     onPickApps: () -> Unit,
     onSave: () -> Unit,
+    onSaveForRest: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -140,10 +146,13 @@ fun RuleEditorScreen(
     }
     val draft = state.draft
     // Longer than the tail: null until the draft is there to tell.
-    var chosenLong by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var chosenLong by rememberSaveable(state.at) { mutableStateOf<Boolean?>(null) }
     val long = chosenLong ?: ((draft?.minutes ?: 0) > DIAL_MINUTES)
     PageScreen(
-        title = stringResource(if (isLimit) R.string.b_limit else R.string.b_schedule),
+        title = when {
+            state.count > 1 -> stringResource(R.string.b_share_step, state.at + 1, state.count)
+            else -> stringResource(if (isLimit) R.string.b_limit else R.string.b_schedule)
+        },
         onBack = onBack,
         field = if (!isLimit && draft != null && draft.isOvernight) Field.Night else Field.Limits,
         actions = {
@@ -161,18 +170,22 @@ fun RuleEditorScreen(
                 Strip(StripKind.Problem, stringResource(R.string.b_save_failed), text = stringResource(R.string.b_save_failed_text))
                 Spacer(Modifier.height(12.dp))
             }
+            val set = when {
+                !isLimit -> stringResource(R.string.b_schedule_save)
+                draft == null -> stringResource(R.string.b_limit_save)
+                draft.minutes == 0 -> stringResource(R.string.b_limit_set_closed)
+                else -> stringResource(R.string.b_limit_set, durationText(draft.minutes * 60L))
+            }
             PrimaryButton(
-                when {
-                    !isLimit -> stringResource(R.string.b_schedule_save)
-                    draft == null -> stringResource(R.string.b_limit_save)
-                    draft.minutes == 0 -> stringResource(R.string.b_limit_set_closed)
-                    else -> stringResource(R.string.b_limit_set, durationText(draft.minutes * 60L))
-                },
+                state.next?.let { stringResource(R.string.b_share_next, set, it.label) } ?: set,
                 onSave,
                 Modifier.fillMaxWidth(),
                 enabled = draft != null,
                 loading = state.busy,
             )
+            if (state.count - state.at > 2) {
+                QuietButton(stringResource(R.string.b_share_rest), onSaveForRest, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = !state.busy)
+            }
         },
         hero = {
             if (draft != null) {
@@ -206,7 +219,7 @@ fun RuleEditorScreen(
             DayToggles(draft.days, { onEdit { copy(days = it) } })
             if (DraftProblem.NO_DAYS in state.problems) ErrorLine(stringResource(R.string.b_pick_day), Modifier.padding(top = 8.dp))
         }
-        if (draft.apps.isNotEmpty()) AppsSection(draft, onEdit, onPickApps)
+        if (draft.apps.isNotEmpty() && state.count == 1) AppsSection(draft, onEdit, onPickApps)
         if (isLimit && draft.apps.size > 1) {
             SwitchRow(
                 title = stringResource(R.string.b_limit_share),

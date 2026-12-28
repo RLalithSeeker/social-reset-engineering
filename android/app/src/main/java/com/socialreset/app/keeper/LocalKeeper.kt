@@ -1,6 +1,5 @@
 package com.socialreset.app.keeper
 
-import com.socialreset.app.BuildConfig
 import com.socialreset.app.rules.BlockCause
 import java.text.Normalizer
 
@@ -30,7 +29,7 @@ class LocalKeeper {
             is BlockCause.ScheduleActive -> "$appLabel is closed during ${cause.rule.name}."
             is BlockCause.InFocus -> "You are in a focus session."
         }
-        if (budgetSpent) return "$why You have used all of today's passes.${if (BuildConfig.FRIENDS) " You can still ask a person you trust." else ""}"
+        if (budgetSpent) return "$why You have used all of today's passes."
         val question = when (personality) {
             Personality.GENTLE -> "What do you need it for?"
             Personality.BLUNT -> "Give me the reason."
@@ -83,7 +82,7 @@ class LocalKeeper {
         }
     }
 
-    fun budgetSpentLine(): String = "All of today's passes are used, so I can't open it.${if (BuildConfig.FRIENDS) " You can ask a person you trust." else ""}"
+    fun budgetSpentLine(): String = "All of today's passes are used, so I can't open it."
 
     fun crisisLine(): String =
         "That sounds really hard, and it matters more than any app. If you might be in danger, call your local " +

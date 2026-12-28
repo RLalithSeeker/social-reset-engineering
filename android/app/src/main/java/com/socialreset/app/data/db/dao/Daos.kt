@@ -67,6 +67,9 @@ interface ResetSessionDao {
     @Query("SELECT * FROM reset_sessions WHERE state NOT IN ('LOCKED','FAILED','CANCELLED')")
     suspend fun open(): List<ResetSessionEntity>
 
+    @Query("SELECT * FROM reset_sessions WHERE requesterDeviceId = :requester AND createdAt >= :from")
+    suspend fun askedSince(requester: String, from: Long): List<ResetSessionEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(session: ResetSessionEntity)
 

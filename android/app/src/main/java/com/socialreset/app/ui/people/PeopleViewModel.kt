@@ -154,6 +154,6 @@ class PeopleViewModel(
     private fun Long.date(): LocalDate = Instant.ofEpochSecond(this).atZone(zone()).toLocalDate()
 
     private companion object {
-        const val OFFLINE_AFTER_MILLIS = 5_000L
+        const val OFFLINE_AFTER_MILLIS = 10_000L
     }
 }

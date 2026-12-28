@@ -54,6 +54,7 @@ import com.socialreset.app.focus.FocusPlan
 import com.socialreset.app.keeper.KeeperPolicy
 import com.socialreset.app.passes.Pass
 import com.socialreset.app.rules.BlockCause
+import com.socialreset.app.social.NoAsking
 import com.socialreset.app.ui.checkin.CareHands
 import com.socialreset.app.ui.checkin.OfferHands
 import com.socialreset.app.ui.checkin.TalkHands
@@ -221,7 +222,7 @@ private fun DoorScene(ui: BlockUi, actions: BlockActions, onCloud: (Boolean) -> 
     }
 
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val others = ui.people.filter { it.id != ui.request?.person()?.id }
+    val others = ui.people.filter { it.id != (ui.request as? Request.Waiting)?.person?.id }
     val ask: () -> Unit = {
         val single = others.singleOrNull()
         if (single != null) actions.onAsk(single) else choosing = true
@@ -587,7 +588,7 @@ private fun ColumnScope.Hands(
             }
             Moment.Waiting -> (ui.request as? Request.Waiting)?.let { request ->
                 PrimaryButton(stringResource(R.string.a_leave_it), actions.onHome)
-                OtherButton(ui, others, onAsk, R.string.a_ask_name_too)
+                OtherButton(ui, others, onAsk)
                 ButtonPair(
                     first = {
                         QuietButton(
@@ -599,8 +600,7 @@ private fun ColumnScope.Hands(
             }
             Moment.Declined -> {
                 PrimaryButton(stringResource(R.string.a_leave_it), actions.onHome)
-                OtherButton(ui, others, onAsk, R.string.a_ask_name)
-                EmergencyQuiet(Modifier.fillMaxWidth(), actions.onEmergency)
+                AskOrEmergency(ui, actions, onAsk)
             }
             Moment.Slipped -> (ui.door as? Door.Slipped)?.let { door ->
                 PrimaryButton(stringResource(R.string.a_open_app, ui.app.label), actions.onOpenApp)
@@ -642,10 +642,26 @@ private fun ColumnScope.FocusHands(ui: BlockUi, actions: BlockActions, onAsk: ()
 /** The two other ways, side by side and never hidden. */
 @Composable
 internal fun AskOrEmergency(ui: BlockUi, actions: BlockActions, onAsk: () -> Unit, brief: Boolean = false) =
-    if (BuildConfig.FRIENDS) ButtonPair(
-        first = { AskButton(ui, onAsk, actions.onOpenPeople, it, brief) },
-        second = { EmergencyQuiet(it, actions.onEmergency) },
-    ) else EmergencyQuiet(Modifier.fillMaxWidth(), actions.onEmergency)
+    if (!BuildConfig.FRIENDS) {
+        EmergencyQuiet(Modifier.fillMaxWidth(), actions.onEmergency)
+    } else if (ui.noAsking != null && ui.people.isNotEmpty()) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Body(noAskingText(ui.noAsking), Modifier.padding(vertical = 4.dp))
+            EmergencyQuiet(Modifier.fillMaxWidth(), actions.onEmergency)
+        }
+    } else {
+        ButtonPair(
+            first = { AskButton(ui, onAsk, actions.onOpenPeople, it, brief) },
+            second = { EmergencyQuiet(it, actions.onEmergency) },
+        )
+    }
+
+@Composable
+private fun noAskingText(no: NoAsking): String = when (no.reason) {
+    NoAsking.Reason.SPENT -> stringResource(R.string.a_asks_spent)
+    NoAsking.Reason.TOO_MANY -> stringResource(R.string.a_asks_many)
+    NoAsking.Reason.REFUSED -> stringResource(R.string.a_asks_refused, clockTime(no.until + 59))
+}
 
 /** Ask, or say that nobody is paired. */
 @Composable
@@ -662,12 +678,12 @@ private fun AskButton(ui: BlockUi, onAsk: () -> Unit, onPair: () -> Unit, modifi
 }
 
 @Composable
-private fun OtherButton(ui: BlockUi, others: List<Person>, onAsk: () -> Unit, single: Int) {
+private fun OtherButton(ui: BlockUi, others: List<Person>, onAsk: () -> Unit) {
     val sending = ui.asking as? Asking.Sending
     when {
         sending != null -> PersonButton(stringResource(R.string.a_asking, sending.person.name), {}, loading = true)
-        others.isNotEmpty() -> PersonButton(
-            others.singleOrNull()?.let { stringResource(single, it.name) } ?: stringResource(R.string.a_ask_someone_else), onAsk,
+        others.isNotEmpty() && ui.noAsking == null -> PersonButton(
+            others.singleOrNull()?.let { stringResource(R.string.a_ask_name_instead, it.name) } ?: stringResource(R.string.a_ask_someone_else), onAsk,
         )
     }
 }

@@ -33,4 +33,7 @@ enum class RejectionReason {
     UNSUPPORTED_VERSION,
     UNVERIFIED,
     NETWORK,
+
+    /** [com.socialreset.app.social.AskPolicy] says no. */
+    NOT_NOW,
 }

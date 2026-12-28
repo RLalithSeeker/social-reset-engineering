@@ -51,7 +51,7 @@ class RelayConnectionTest {
         listener.onConnected()
         runCurrent()
         assertTrue(connection.connected.value)
-        advanceTimeBy(45_001) // one ping interval: it was a real connection
+        advanceTimeBy(90_001) // one ping interval: it was a real connection
         verify { socket.send("ping") }
         val lost = currentTime
         listener.onClosed("bye")
@@ -94,5 +94,22 @@ class RelayConnectionTest {
         launch { connection.wake() }
         advanceTimeBy(2_000)
         assertEquals(2, connectedAt.size)
+    }
+
+    @Test
+    fun `what arrived is confirmed at once, because the connection may end before the next ping`() = runTest {
+        connection().start()
+        runCurrent()
+        listener.onConnected()
+        repeat(3) { listener.onEvent(mockk(relaxed = true)) }
+        runCurrent()
+        verify(exactly = 1) { socket.send("ping") }
+    }
+
+    @Test
+    fun `a wake-up without a connection starts one`() = runTest {
+        connection().wake()
+        runCurrent()
+        assertEquals(1, connectedAt.size)
     }
 }

@@ -13,3 +13,6 @@ interface RuleRepository {
     suspend fun upsert(rule: Rule)
     suspend fun remove(id: String)
 }
+
+/** The rule that keeps its id comes last: until then nothing it covers is without a limit. */
+suspend fun RuleRepository.upsertPerApp(limit: DailyLimit) = limit.perApp().asReversed().forEach { upsert(it) }

@@ -16,6 +16,7 @@ import com.socialreset.app.passes.Pass
 import com.socialreset.app.passes.PassSource
 import com.socialreset.app.rules.BlockCause
 import com.socialreset.app.rules.DailyLimit
+import com.socialreset.app.social.NoAsking
 import com.socialreset.app.testing.CHAT
 import com.socialreset.app.ui.crew.Plush
 import com.socialreset.app.ui.theme.SocialResetTheme
@@ -200,5 +201,14 @@ class BlockScreenTest {
         tap("I changed my mind")
         back()
         expect("app", "changed mind", "home")
+    }
+
+    @Test
+    fun `when nobody may be asked it says until when, and Emergency stays`() {
+        show(closed.copy(people = listOf(meera), noAsking = NoAsking(NoAsking.Reason.SPENT, NOW + 3600)))
+        compose.onNodeWithText("Ask Meera").assertDoesNotExist()
+        compose.onNodeWithText("Your friends have opened enough for today. You can ask again after midnight.").performScrollTo().assertIsDisplayed()
+        tap("Emergency")
+        expect("emergency")
     }
 }

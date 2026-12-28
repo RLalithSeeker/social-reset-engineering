@@ -1,6 +1,7 @@
 package com.socialreset.app.ui.limits
 
 import androidx.lifecycle.SavedStateHandle
+import com.socialreset.app.rules.AppRef
 import com.socialreset.app.rules.DailyLimit
 import com.socialreset.app.rules.Rule
 import com.socialreset.app.rules.RuleRepository
@@ -55,7 +56,7 @@ class RuleEditorViewModelTest {
     @Test
     fun `the usual time counts what the limit counts`() {
         val averages = mapOf(CHAT.packageName to 1200L, VIDEO.packageName to 2100L)
-        val both = RuleDraft(apps = listOf(CHAT, VIDEO))
+        val both = RuleDraft(apps = listOf(CHAT, VIDEO), shared = true)
         assertEquals(20, usualMinutes(RuleDraft(apps = listOf(CHAT)), averages))
         assertEquals(55, usualMinutes(both, averages))
         assertNull("each app has its own number", usualMinutes(both.copy(shared = false), averages))
@@ -157,5 +158,64 @@ class RuleEditorViewModelTest {
         val gone = editor(RuleKind.LIMIT, limit.id)
         runCurrent()
         assertTrue(gone.state.value.finished)
+    }
+
+    private fun separate(vararg apps: AppRef, saved: SavedStateHandle = SavedStateHandle()) =
+        RuleEditorViewModel(RuleKind.LIMIT, null, rules, saved, apps.toList(), together = false)
+
+    @Test
+    fun `separate asks app by app in the picked order and saves at the end`() = runTest {
+        val editor = separate(VIDEO, CHAT)
+        assertEquals(listOf(VIDEO), editor.state.value.draft?.apps)
+        assertEquals(CHAT, editor.state.value.next)
+        editor.edit { copy(minutes = 20, days = setOf(1)) }
+        editor.save("")
+        runCurrent()
+        assertEquals("nothing is saved half way", emptyList<Rule>(), rules.snapshot())
+        assertEquals(listOf(CHAT), editor.state.value.draft?.apps)
+        assertEquals("the days come along", setOf(1), editor.state.value.draft?.days)
+        editor.edit { copy(minutes = 45) }
+        editor.save("")
+        runCurrent()
+        assertTrue(editor.state.value.finished)
+        assertEquals(listOf("Video" to 20, "Chat" to 45), rules.snapshot().map { it.name to (it as DailyLimit).minutesPerDay })
+    }
+
+    @Test
+    fun `back goes to the app before and keeps the numbers, also in a new process`() = runTest {
+        val handle = SavedStateHandle()
+        val editor = separate(VIDEO, CHAT, saved = handle)
+        editor.edit { copy(minutes = 20) }
+        editor.save("")
+        editor.edit { copy(minutes = 45) }
+        val again = separate(VIDEO, CHAT, saved = handle)
+        assertEquals(1 to 45, again.state.value.at to again.state.value.draft?.minutes)
+        assertTrue(again.back())
+        assertEquals(20, again.state.value.draft?.minutes)
+        assertFalse("from the first app it leaves", again.back())
+    }
+
+    @Test
+    fun `same for the others leaves the ones before alone`() = runTest {
+        val third = AppRef("com.example.third", "Third")
+        val editor = separate(VIDEO, CHAT, third)
+        editor.edit { copy(minutes = 20) }
+        editor.save("")
+        editor.edit { copy(minutes = 45) }
+        editor.saveForRest()
+        runCurrent()
+        assertEquals(listOf(20, 45, 45), rules.snapshot().map { (it as DailyLimit).minutesPerDay })
+    }
+
+    @Test
+    fun `turning one total off makes a limit per app`() = runTest {
+        val limit = DailyLimit("Fun", listOf(CHAT, VIDEO), 30, shared = true)
+        rules.upsert(limit)
+        val editor = editor(RuleKind.LIMIT, limit.id)
+        runCurrent()
+        editor.edit { copy(shared = false) }
+        editor.save("Fun")
+        runCurrent()
+        assertEquals(limit.copy(shared = false).perApp().toSet(), rules.snapshot().toSet())
     }
 }

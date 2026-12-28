@@ -85,7 +85,7 @@
     <string name="b_pick_day">Pick at least one day.</string>
     <string name="b_limit_share">Share one total</string>
     <string name="b_limit_share_on">%1$d min for all %2$d together</string>
-    <string name="b_limit_share_off">%1$d min for each app</string>
+    <string name="b_limit_share_off">%1$d min for each app, and a card of its own</string>
     <string name="b_days">Days</string>
     <string name="b_days_start">Days it starts</string>
     <string name="b_schedule_between">Closed between</string>
@@ -392,6 +392,10 @@
         <item quantity="one">%d Hold</item>
         <item quantity="other">%d Holds</item>
     </plurals>
+    <plurals name="b_keeper_strict_friends">
+        <item quantity="one">All your friends together can open an app %d time a day.</item>
+        <item quantity="other">All your friends together can open an app %d times a day.</item>
+    </plurals>
     <plurals name="b_passes">
         <item quantity="one">%d Pass</item>
         <item quantity="other">%d Passes</item>
@@ -444,6 +448,14 @@
     <string name="b_first_week_text">Every day adds one band. When it is rolled up, your first week is here.</string>
     <string name="b_limits_first">Choose an app</string>
     <string name="b_kind_question">When should %1$s close?</string>
+    <string name="b_share_question">Separate minutes, or together?</string>
+    <string name="b_share_each">Separate</string>
+    <string name="b_share_each_text">Each app gets its own minutes and its own card. You set them one after another.</string>
+    <string name="b_share_all">Together</string>
+    <string name="b_share_all_text">One time for all of them. What you use in one is gone for the others.</string>
+    <string name="b_share_step">App %1$d of %2$d</string>
+    <string name="b_share_next">%1$s, then %2$s</string>
+    <string name="b_share_rest">Same for all the others</string>
     <string name="b_kind_limit">After some minutes a day</string>
     <string name="b_kind_limit_text">Say, 30 minutes. Use them whenever you like. When they are used up, it closes until midnight.</string>
     <string name="b_kind_schedule">At certain hours</string>
