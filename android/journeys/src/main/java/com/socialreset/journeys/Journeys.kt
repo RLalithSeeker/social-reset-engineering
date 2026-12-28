@@ -84,6 +84,9 @@ class Journeys {
         } else {
             tap(targetName)
         }
+        see(word("b_limit_chip_closed"))
+        SystemClock.sleep(1_000)
+        picture("j02_editor")
         tap(word("b_limit_chip_closed"))
         tap(word("b_limit_set_closed"))
         see(word("b_limits_add"))
