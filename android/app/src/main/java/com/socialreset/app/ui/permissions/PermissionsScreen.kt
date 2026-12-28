@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.R
 import com.socialreset.app.SocialResetApp
 import com.socialreset.app.enforcement.AccessibilityEnforcementService
@@ -161,7 +162,7 @@ internal fun AccessibilitySheet(onAgree: () -> Unit, onDismiss: () -> Unit) = Sr
     Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(12.dp)) {
         Body(stringResource(R.string.b_accessibility_uses))
         Body(stringResource(R.string.b_accessibility_never))
-        Body(stringResource(R.string.b_accessibility_stays))
+        Body(stringResource(if (BuildConfig.FRIENDS) R.string.b_accessibility_stays else R.string.b_accessibility_stays_alone))
         PrimaryButton(stringResource(R.string.b_accessibility_agree), onAgree, Modifier.padding(top = 8.dp).fillMaxWidth())
         QuietButton(stringResource(R.string.b_accessibility_not_now), onDismiss, Modifier.align(Alignment.CenterHorizontally))
     }

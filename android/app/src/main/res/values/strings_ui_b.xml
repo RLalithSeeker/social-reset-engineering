@@ -327,7 +327,7 @@
 
     <!-- Onboarding -->
     <string name="b_onboarding_welcome">Something between you and the scroll.</string>
-    <string name="b_onboarding_welcome_text">Pick the apps that pull. When time is up, the Keeper or a friend asks what you need.</string>
+    <string name="b_onboarding_welcome_text">Pick the apps that pull. When time is up, the Keeper asks what you need.</string>
     <string name="b_onboarding_start">Start</string>
     <string name="b_onboarding_have_code">I have a pairing code</string>
     <string name="b_onboarding_apps">Which app do you open without deciding to?</string>
@@ -349,6 +349,7 @@
     <string name="b_accessibility_title">What Accessibility is for</string>
     <string name="b_accessibility_uses">Social Reset uses Android\'s Accessibility service to see which app is in front. That is how it closes an app when your limit, schedule or focus session says so.</string>
     <string name="b_accessibility_never">It does not read what is on your screen, what you type, or your messages.</string>
+    <string name="b_accessibility_stays_alone">What it sees stays on this phone.</string>
     <string name="b_accessibility_stays">What it sees stays on this phone. An app\'s name leaves it only when you ask a friend about that app.</string>
     <string name="b_accessibility_agree">Agree and open settings</string>
     <string name="b_accessibility_not_now">Not now</string>
@@ -446,7 +447,7 @@
     <string name="b_guide">How it works</string>
     <string name="b_guide_open">How does this work?</string>
     <string name="b_guide_new">New here? See how it works</string>
-    <string name="b_guide_new_text">Six short parts, about a minute.</string>
+    <string name="b_guide_new_text">A few short parts, about a minute.</string>
     <string name="b_guide_limit">Daily limit</string>
     <string name="b_guide_limit_text">You choose how many minutes a day an app may take. When they are used up, the app closes. At midnight you get new ones.</string>
     <string name="b_guide_schedule">Schedule</string>

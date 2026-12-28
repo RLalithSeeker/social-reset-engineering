@@ -210,7 +210,7 @@ class AppContainer(app: Application) {
         }
         appScope.launch {
             peerRepository.observeAll().map { peers -> peers.any { it.isActive } }.distinctUntilChanged()
-                .collectLatest { if (it) relayConnection.start() else relayConnection.stop() }
+                .collectLatest { if (it && BuildConfig.FRIENDS) relayConnection.start() else relayConnection.stop() }
         }
     }
 

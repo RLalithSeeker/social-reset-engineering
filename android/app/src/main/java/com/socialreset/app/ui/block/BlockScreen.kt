@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.R
 import com.socialreset.app.focus.FocusPlan
 import com.socialreset.app.keeper.KeeperPolicy
@@ -640,10 +641,11 @@ private fun ColumnScope.FocusHands(ui: BlockUi, actions: BlockActions, onAsk: ()
 
 /** The two other ways, side by side and never hidden. */
 @Composable
-internal fun AskOrEmergency(ui: BlockUi, actions: BlockActions, onAsk: () -> Unit, brief: Boolean = false) = ButtonPair(
-    first = { AskButton(ui, onAsk, actions.onOpenPeople, it, brief) },
-    second = { EmergencyQuiet(it, actions.onEmergency) },
-)
+internal fun AskOrEmergency(ui: BlockUi, actions: BlockActions, onAsk: () -> Unit, brief: Boolean = false) =
+    if (BuildConfig.FRIENDS) ButtonPair(
+        first = { AskButton(ui, onAsk, actions.onOpenPeople, it, brief) },
+        second = { EmergencyQuiet(it, actions.onEmergency) },
+    ) else EmergencyQuiet(Modifier.fillMaxWidth(), actions.onEmergency)
 
 /** Ask, or say that nobody is paired. */
 @Composable

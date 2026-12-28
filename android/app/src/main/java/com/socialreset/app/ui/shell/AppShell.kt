@@ -48,6 +48,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.socialreset.app.AppContainer
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.R
 import com.socialreset.app.notifications.AppNotifier
 import com.socialreset.app.pairing.PairingInvite
@@ -96,7 +97,7 @@ internal object Routes {
     const val FOCUS = "focus"
     const val PEOPLE = "people"
     const val KEEPER = "keeper"
-    val TABS = listOf(TODAY, LIMITS, FOCUS, PEOPLE, KEEPER)
+    val TABS = listOfNotNull(TODAY, LIMITS, FOCUS, PEOPLE.takeIf { BuildConfig.FRIENDS }, KEEPER)
 
     const val ONBOARDING = "onboarding"
     const val PERMISSIONS = "permissions"
@@ -162,6 +163,7 @@ fun AppShell(
 
     LaunchedEffect(arrival, entry == null) {
         if (arrival == null || entry == null) return@LaunchedEffect
+        if (!BuildConfig.FRIENDS && arrival !is Arrival.Tab) return@LaunchedEffect onArrived()
         when (arrival) {
             is Arrival.Invite -> nav.navigate(Routes.pair(PairingMode.Enter, arrival.invite)) { launchSingleTop = true }
             Arrival.BadLink -> nav.navigate(Routes.pair(PairingMode.BadLink)) { launchSingleTop = true }
@@ -349,11 +351,11 @@ fun AppShell(
                 val shown = remember { mutableIntStateOf(0) }
                 if (route in Routes.TABS) shown.intValue = Routes.TABS.indexOf(route)
                 TabBar(
-                    listOf(
+                    listOfNotNull(
                         BarItem(stringResource(R.string.a_today), R.drawable.ic_tab_today),
                         BarItem(stringResource(R.string.a_limits), R.drawable.ic_tab_limits),
                         BarItem(stringResource(R.string.a_focus), R.drawable.ic_tab_focus),
-                        BarItem(stringResource(R.string.a_people), R.drawable.ic_tab_people),
+                        BarItem(stringResource(R.string.a_people), R.drawable.ic_tab_people).takeIf { BuildConfig.FRIENDS },
                         BarItem(stringResource(R.string.a_keeper), R.drawable.ic_tab_keeper),
                     ),
                     shown.intValue, { nav.openTab(Routes.TABS[it]) },

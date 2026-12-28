@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.R
 import com.socialreset.app.keeper.KeeperPolicy
 import com.socialreset.app.ui.block.AskOrEmergency
@@ -65,7 +66,7 @@ internal fun ColumnScope.TalkWords(ui: BlockUi, moment: Moment) {
             pluralStringResource(R.plurals.a_passes_spent, all, all), Modifier.padding(bottom = 4.dp),
             style = SrType.headlineSmall, color = LocalField.current.ink,
         )
-        Body(stringResource(R.string.a_passes_spent_text, ui.keeper.name), Modifier.padding(bottom = 12.dp))
+        Body(stringResource(if (BuildConfig.FRIENDS) R.string.a_passes_spent_text else R.string.a_passes_spent_alone, ui.keeper.name), Modifier.padding(bottom = 12.dp))
     }
     chat.messages.lastOrNull { it.fromUser }?.let {
         Text(

@@ -133,6 +133,7 @@
     <string name="a_minute_pass">%1$d minute Pass</string>
     <string name="a_app_until">%1$s, until %2$s</string>
     <string name="a_hold_text">You can check in again at %1$s.</string>
+    <string name="a_passes_spent_alone">%1$s is back at midnight.</string>
     <string name="a_passes_spent_text">%1$s is back at midnight. A person can still vouch for you.</string>
     <string name="a_remember_this">Remember this?</string>
     <string name="a_quoted">“%1$s”</string>

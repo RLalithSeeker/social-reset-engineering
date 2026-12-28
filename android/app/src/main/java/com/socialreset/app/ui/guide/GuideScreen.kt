@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.R
 import com.socialreset.app.ui.kit.Body
 import com.socialreset.app.ui.kit.PageScreen
@@ -17,12 +18,12 @@ import com.socialreset.app.ui.kit.PlainCard
 import com.socialreset.app.ui.theme.Field
 import com.socialreset.app.ui.theme.SrType
 
-private val PARTS = listOf(
+private val PARTS = listOfNotNull(
     R.string.b_guide_limit to R.string.b_guide_limit_text,
     R.string.b_guide_schedule to R.string.b_guide_schedule_text,
     R.string.b_guide_closed to R.string.b_guide_closed_text,
     R.string.b_guide_focus to R.string.b_guide_focus_text,
-    R.string.b_guide_people to R.string.b_guide_people_text,
+    (R.string.b_guide_people to R.string.b_guide_people_text).takeIf { BuildConfig.FRIENDS },
     R.string.b_guide_emergency to R.string.b_guide_emergency_text,
 )
 

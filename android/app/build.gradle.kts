@@ -6,8 +6,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-/** Where release builds look for the relay: `-PrelayHost=relay.example.org`. Without it, pairing cannot work. */
-val relayHost = providers.gradleProperty("relayHost").getOrElse("relay.invalid")
+/** Where release builds look for the relay: `-PrelayHost=relay.example.org`. Without it, everything about friends is left out. */
+val relayHost = providers.gradleProperty("relayHost").orNull
 
 android {
     namespace = "com.socialreset.app"
@@ -17,14 +17,15 @@ android {
         applicationId = "com.socialreset.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 3
+        versionName = "2.1.0-test1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Relay base URL. Overridden per build type; never a secret.
         buildConfigField("String", "RELAY_BASE_URL", "\"http://localhost:8099\"")
         buildConfigField("String", "RELAY_WS_URL", "\"ws://localhost:8099\"")
+        buildConfigField("boolean", "FRIENDS", "true")
     }
 
     signingConfigs {
@@ -49,8 +50,9 @@ android {
             // The debug key is good enough to hand a build to a friend. Google Play refuses it.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "RELAY_BASE_URL", "\"https://$relayHost\"")
-            buildConfigField("String", "RELAY_WS_URL", "\"wss://$relayHost\"")
+            buildConfigField("String", "RELAY_BASE_URL", "\"https://${relayHost ?: "relay.invalid"}\"")
+            buildConfigField("String", "RELAY_WS_URL", "\"wss://${relayHost ?: "relay.invalid"}\"")
+            buildConfigField("boolean", "FRIENDS", "${relayHost != null}")
         }
     }
 

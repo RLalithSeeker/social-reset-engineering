@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.socialreset.app.BuildConfig
 import com.socialreset.app.R
 import com.socialreset.app.keeper.Personality
 import com.socialreset.app.rules.AppRef
@@ -155,7 +156,7 @@ fun WelcomeStep(onStart: () -> Unit, onHaveCode: () -> Unit, look: KeeperLook = 
                     stringResource(if (awake) R.string.b_onboarding_start else R.string.b_onboarding_wake),
                     { if (awake) onStart() else awake = true }, Modifier.padding(top = 16.dp),
                 )
-                QuietButton(stringResource(R.string.b_onboarding_have_code), onHaveCode, Modifier.fillMaxWidth().padding(top = 8.dp))
+                if (BuildConfig.FRIENDS) QuietButton(stringResource(R.string.b_onboarding_have_code), onHaveCode, Modifier.fillMaxWidth().padding(top = 8.dp))
             },
         )
     }

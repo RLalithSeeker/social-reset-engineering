@@ -18,8 +18,8 @@ Start with the pre-release. Move to Google Play when the group stops finding big
 1. **Make the signing key once** (step 1 in [GOING_PUBLIC.md](GOING_PUBLIC.md)). An update installs over the old
    version only when both have the same key. Change the key later, and every tester has to uninstall and
    loses their limits.
-2. **Decide about People.** Asking a friend for minutes needs the relay on a server with a domain. Without it,
-   test everything else first and tell the testers that the People tab does not work yet.
+2. **Decide about People.** Asking a friend for minutes needs the relay on a server with a domain. Built
+   without `-PrelayHost`, the app hides everything about friends. Do the first round that way, add friends in the second.
 3. **Raise `versionCode` and `versionName`** in `android/app/build.gradle.kts`. Every build you hand out gets new ones.
 4. **Build and check the release build**, not the debug build:
 

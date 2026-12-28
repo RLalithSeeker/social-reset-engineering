@@ -59,8 +59,8 @@ Caddy gets the HTTPS certificate by itself. Back up the `relay` volume, watch th
 and keep it to one server process: the rate limits live in its memory. If ports 80 and 443 are already
 taken by another web server, leave out the `caddy` service and let that server pass requests on.
 
-If you publish without a relay, hide the People tab first. A button that can never work is a reason for
-a bad review, and for Google to refuse the app.
+Without `-PrelayHost` the release build leaves out everything about friends: the People tab, pairing and
+the Ask button. Give it an address later and they appear with the next update; limits stay as they were.
 
 ## 4. A privacy policy
 

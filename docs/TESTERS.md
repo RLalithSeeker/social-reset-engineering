@@ -9,8 +9,6 @@ Thank you for testing. It closes apps you open too often. Nothing about your scr
 3. Open Social Reset, pick one app you open too often, and choose the minutes.
 4. Switch on **Usage access** and **Accessibility**. If Android refuses Accessibility: open App info, tap the three dots, choose **Allow restricted settings**, go back and try again.
 
-The **People** tab does not work in this test version. Everything else does.
-
 ## What to try
 
 - Day 1: use up your minutes. Does the app close?

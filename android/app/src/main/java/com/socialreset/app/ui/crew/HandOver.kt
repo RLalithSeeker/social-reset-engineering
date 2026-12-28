@@ -52,8 +52,8 @@ import kotlin.math.sign
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
-/** Pulled this far the thing comes free. */
-private const val FREE_AT = 118f
+/** Pulled this far the thing comes free: well before the finger reaches the place, which is 114 away. */
+private const val FREE_AT = 70f
 
 /** The stage of [HandOver] in units: where the feet stand, where the thing lands and how high it all is. */
 internal const val HAND_FLOOR = 246f

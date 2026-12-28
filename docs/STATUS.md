@@ -21,6 +21,7 @@ second phone was a script that speaks the real protocol, written separately from
 | Emergency | Opens everything, and can be ended early |
 | Harder cases on the phone | One limit on two apps, switching apps within 150 ms, turning the phone, Accessibility or Usage access taken away, process killed during focus, damaged pairing link, no relay, first block after an update |
 | Nine simulated days on the emulator | Five minutes a day close the app after five minutes, midnight opens it again, also after days switched off; Insights show the right totals; a release build installed over it keeps the data and still closes |
+| Release build without friends on the phone (2.1.0-test1) | Installed over the older version it keeps the limits; closes an app, refuses an order as a reason, gives a Pass for a real one, and closes again by itself when the ten minutes are over |
 | Text at 1.5x and a 360 dp wide screen | Main screens usable; some need scrolling |
 
 ## Not checked
@@ -28,7 +29,7 @@ second phone was a script that speaks the real protocol, written separately from
 - Phones from other makers, above all those that stop background services.
 - On the phone: scanning a code with the camera, vibration, a restart, and days of normal use.
 - TalkBack from start to end.
-- A release build on a real phone. It needs a relay address and a signing key.
+- A release build signed with the final key, and one with a relay address, on a real phone.
 
 ## Known gaps
 
